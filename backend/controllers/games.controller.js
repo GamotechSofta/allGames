@@ -55,6 +55,28 @@ async function postOperations(body) {
   return response.data || {}
 }
 
+function normalizeCategories(raw) {
+  if (Array.isArray(raw?.categories)) {
+    return raw.categories
+      .map((c) => String(typeof c === 'object' ? c?.name || c?.label || c?.id || '' : c || '').trim())
+      .filter(Boolean)
+  }
+  const single = String(
+    raw?.category?.name ||
+      raw?.category ||
+      raw?.gameCategory ||
+      raw?.game_category ||
+      raw?.game_type ||
+      raw?.type ||
+      '',
+  ).trim()
+  if (!single) return []
+  return single
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean)
+}
+
 function normalizeGame(raw, index) {
   if (!raw || typeof raw !== 'object') return null
   const id = String(raw.id ?? raw._id ?? raw.code ?? index)
@@ -63,12 +85,15 @@ function normalizeGame(raw, index) {
   const slug = String(raw.slug || code || id)
     .trim()
     .toLowerCase()
+  const categories = normalizeCategories(raw)
 
   return {
     id,
     name,
     code,
     slug,
+    category: categories[0] || '',
+    categories,
     provider: String(raw.provider || '').trim(),
     device: Array.isArray(raw.device) ? raw.device : [],
     currencies: Array.isArray(raw.currencies) ? raw.currencies : [],

@@ -1,18 +1,121 @@
+import { useMemo, useState } from 'react'
 import './GamesGrid.css'
 
+function inferFallbackCategory(game) {
+  const haystack = `${game?.id || ''} ${game?.code || ''} ${game?.name || ''}`.toLowerCase()
+  if (/teen\s*patti|teenpatti|ak47|muflis|flipper|jhandu/.test(haystack)) {
+    return 'Teen Patti'
+  }
+  if (/rummy/.test(haystack)) {
+    return 'Rummy'
+  }
+  if (/poker|holdem|omaha|razz|pineapple|fivecard/.test(haystack)) {
+    return 'Poker'
+  }
+  if (/crash|aviator|jetx|riksha|bullet|maari|rocket|spaceman|balloon/.test(haystack)) {
+    return 'Crash'
+  }
+  if (/ludo|snake|chess|carrom|dice|board/.test(haystack)) {
+    return 'Board'
+  }
+  return 'Other'
+}
+
+function getGameCategories(game) {
+  if (Array.isArray(game?.categories) && game.categories.length) {
+    const clean = game.categories.map((c) => String(c || '').trim()).filter(Boolean)
+    if (clean.length) return clean
+  }
+  const single = String(game?.category || '').trim()
+  if (single) {
+    const split = single
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean)
+    if (split.length) return split
+  }
+  return [inferFallbackCategory(game)]
+}
+
 export default function GamesGrid({ games = [], loading = false, error = '', onRetry, onPlay }) {
-  const items = Array.isArray(games) ? games.filter(Boolean) : []
+  const [activeCategory, setActiveCategory] = useState('all')
+
+  const items = useMemo(
+    () =>
+      (Array.isArray(games) ? games.filter(Boolean) : []).map((game) => {
+        const cats = getGameCategories(game)
+        return {
+          ...game,
+          _categoryKeys: cats.map((c) => c.toLowerCase()),
+          _categoryLabels: cats,
+        }
+      }),
+    [games],
+  )
+
+  const categories = useMemo(() => {
+    const map = new Map()
+    for (const game of items) {
+      const seenForGame = new Set()
+      for (const label of game._categoryLabels) {
+        const key = label.toLowerCase()
+        if (seenForGame.has(key)) continue
+        seenForGame.add(key)
+        const existing = map.get(key)
+        if (existing) {
+          existing.count += 1
+          if (!existing.thumbnail && game.thumbnail) {
+            existing.thumbnail = game.thumbnail
+          }
+        } else {
+          map.set(key, {
+            id: key,
+            label,
+            count: 1,
+            thumbnail: game.thumbnail || '',
+          })
+        }
+      }
+    }
+    if (!map.size) return []
+    const firstThumb = items.find((g) => g.thumbnail)?.thumbnail || ''
+    return [
+      { id: 'all', label: 'All Games', count: items.length, thumbnail: firstThumb },
+      ...map.values(),
+    ]
+  }, [items])
+
+  const selectedCategory = useMemo(() => {
+    if (activeCategory === 'all') return 'all'
+    return categories.some((c) => c.id === activeCategory) ? activeCategory : 'all'
+  }, [activeCategory, categories])
+
+  const filteredItems = useMemo(() => {
+    if (selectedCategory === 'all') return items
+    return items.filter((game) => game._categoryKeys.includes(selectedCategory))
+  }, [items, selectedCategory])
 
   return (
     <section className="games-section" aria-label="Games">
-      <div className="games-section-head">
-        <div className="games-section-titles">
-          <h2 className="games-section-title">Games</h2>
-          {!loading && items.length ? (
-            <span className="games-section-count">{items.length}</span>
-          ) : null}
+      {!loading && !error && categories.length > 0 ? (
+        <div className="games-category-bar" role="tablist" aria-label="Game categories">
+          {categories.map((cat) => {
+            const isActive = selectedCategory === cat.id
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`games-cat-pill ${isActive ? 'is-active' : ''}`}
+                onClick={() => setActiveCategory(cat.id)}
+              >
+                {cat.label}
+              </button>
+            )
+          })}
         </div>
-      </div>
+      ) : null}
 
       {error ? (
         <div className="games-state-box games-state-error" role="alert">
@@ -31,13 +134,13 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
             </div>
           ))}
         </div>
-      ) : !items.length ? (
+      ) : !filteredItems.length ? (
         <div className="games-state-box">
           <p>No games are currently enabled.</p>
         </div>
       ) : (
         <div className="games-grid">
-          {items.map((game) => {
+          {filteredItems.map((game) => {
             const isMaintenance = Boolean(game.maintenanceMode)
             const targetUrl = !isMaintenance ? game.launchUrl || game.demoUrl : ''
             const canLaunch =

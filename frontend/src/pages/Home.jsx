@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { fetchHistory, fetchHeroBanners, fetchGames } from '../api'
 import HeroSection from '../components/HeroSection'
@@ -347,7 +347,17 @@ export default function Home() {
         </button>
 
         <div className="dash-brand">
-          <img src={siteLogo} alt="123Games" className="site-logo" />
+          <Link
+            to="/"
+            aria-label="123Games Home"
+            onClick={() => {
+              selectTab('lobby')
+              window.scrollTo({ top: 0 })
+            }}
+            className="inline-flex items-center"
+          >
+            <img src={siteLogo} alt="123Games" className="site-logo" />
+          </Link>
         </div>
 
         <nav className="nav-list" aria-label="Main">
@@ -386,7 +396,17 @@ export default function Home() {
       <div className="dash-content">
         <div className="mobile-topbar">
           <div className="flex items-center gap-2 min-w-0">
-            <img src={siteLogo} alt="123Games" className="site-logo site-logo-sm" />
+            <Link
+              to="/"
+              aria-label="123Games Home"
+              onClick={() => {
+                selectTab('lobby')
+                window.scrollTo({ top: 0 })
+              }}
+              className="inline-flex items-center"
+            >
+              <img src={siteLogo} alt="123Games" className="site-logo site-logo-sm" />
+            </Link>
           </div>
           <div className="mobile-topbar-right">
             <div className="chip chip-compact px-2 py-0.5">
