@@ -25,7 +25,10 @@ async function api(path, { method = 'GET', body, token } = {}) {
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok || data.success === false) {
-    throw new Error(data.message || `Request failed (${res.status})`)
+    const err = new Error(data.message || `Request failed (${res.status})`)
+    err.status = res.status
+    err.hasApiBody = typeof data.success === 'boolean' || Boolean(data.message)
+    throw err
   }
   return data
 }
@@ -46,6 +49,53 @@ export const togglePlayerSuspension = (payload) =>
   api('/admin/player/suspend', { method: 'POST', body: payload })
 export const deletePlayer = (id) =>
   api(`/admin/player/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+export async function deletePlayers(playerIds) {
+  const ids = [...new Set((playerIds || []).map((id) => String(id || '').trim()).filter(Boolean))]
+  if (!ids.length) {
+    throw new Error('Select at least one player to delete')
+  }
+
+  try {
+    return await api('/admin/player/bulk-delete', {
+      method: 'POST',
+      body: { playerIds: ids },
+    })
+  } catch (err) {
+    const isRouteMissing = (err.status === 404 || err.status === 405) && !err.hasApiBody
+    if (!isRouteMissing) throw err
+
+    const deletedIds = []
+    const failed = []
+    const BATCH_SIZE = 5
+    for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+      const batch = ids.slice(i, i + BATCH_SIZE)
+      const results = await Promise.allSettled(batch.map((id) => deletePlayer(id)))
+      results.forEach((result, idx) => {
+        if (result.status === 'fulfilled') {
+          deletedIds.push(batch[idx])
+        } else {
+          failed.push({ id: batch[idx], reason: result.reason?.message || 'Delete failed' })
+        }
+      })
+    }
+
+    if (!deletedIds.length && failed.length) {
+      throw new Error(failed[0].reason)
+    }
+
+    return {
+      success: failed.length === 0,
+      message: `${deletedIds.length} player${deletedIds.length === 1 ? '' : 's'} deleted`,
+      data: {
+        deletedCount: deletedIds.length,
+        deletedIds,
+        failedCount: failed.length,
+        firstError: failed[0]?.reason || '',
+      },
+    }
+  }
+}
 export const fetchPlayerHistory = (playerId, limit = 50) =>
   api(`/admin/player/history?playerId=${encodeURIComponent(playerId)}&limit=${limit}`)
 

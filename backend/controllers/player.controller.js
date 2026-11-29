@@ -358,6 +358,25 @@ export async function togglePlayerSuspension(req, res) {
   }
 }
 
+async function deletePlayersInSession(objectIds, session) {
+  const players = await Player.find({ _id: { $in: objectIds } })
+    .session(session)
+    .lean()
+  if (!players.length) return []
+
+  const foundIds = players.map((p) => p._id)
+  await Promise.all([
+    Player.deleteMany({ _id: { $in: foundIds } }, { session }),
+    Wallet.deleteMany(
+      { $or: [{ userId: { $in: foundIds } }, { playerId: { $in: foundIds } }] },
+      { session },
+    ),
+    GapWalletTransaction.deleteMany({ userId: { $in: foundIds } }, { session }),
+  ])
+
+  return players
+}
+
 /** DELETE /api/admin/player/:id (or POST /api/admin/player/delete) */
 export async function deletePlayer(req, res) {
   const playerId = String(
@@ -369,24 +388,17 @@ export async function deletePlayer(req, res) {
   }
 
   const session = await mongoose.startSession()
-  let deletedPlayer = null
+  let deletedPlayers = []
 
   try {
     await session.withTransaction(async () => {
-      const player = await Player.findById(playerId).session(session).lean()
-      if (!player) return
-
-      await Promise.all([
-        Player.deleteOne({ _id: player._id }, { session }),
-        Wallet.deleteMany(
-          { $or: [{ userId: player._id }, { playerId: player._id }] },
-          { session },
-        ),
-        GapWalletTransaction.deleteMany({ userId: player._id }, { session }),
-      ])
-      deletedPlayer = player
+      deletedPlayers = await deletePlayersInSession(
+        [new mongoose.Types.ObjectId(playerId)],
+        session,
+      )
     })
 
+    const deletedPlayer = deletedPlayers[0]
     if (!deletedPlayer) {
       return res.status(404).json({ success: false, message: 'Player not found' })
     }
@@ -403,6 +415,57 @@ export async function deletePlayer(req, res) {
   } catch (err) {
     console.error(err)
     return res.status(500).json({ success: false, message: 'Failed to delete player' })
+  } finally {
+    await session.endSession()
+  }
+}
+
+/** POST /api/admin/player/bulk-delete (or DELETE /api/admin/player/bulk-delete) */
+export async function deletePlayers(req, res) {
+  const rawIds = Array.isArray(req.body?.playerIds)
+    ? req.body.playerIds
+    : Array.isArray(req.body?.ids)
+      ? req.body.ids
+      : null
+
+  if (!rawIds) {
+    return res.status(400).json({ success: false, message: 'playerIds array is required' })
+  }
+
+  const uniqueIds = [...new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))]
+  if (!uniqueIds.length) {
+    return res.status(400).json({ success: false, message: 'Select at least one player to delete' })
+  }
+
+  if (uniqueIds.some((id) => !mongoose.Types.ObjectId.isValid(id))) {
+    return res.status(400).json({ success: false, message: 'One or more playerIds are invalid' })
+  }
+
+  const objectIds = uniqueIds.map((id) => new mongoose.Types.ObjectId(id))
+  const session = await mongoose.startSession()
+  let deletedPlayers = []
+
+  try {
+    await session.withTransaction(async () => {
+      deletedPlayers = await deletePlayersInSession(objectIds, session)
+    })
+
+    if (!deletedPlayers.length) {
+      return res.status(404).json({ success: false, message: 'No matching players found' })
+    }
+
+    const deletedIds = deletedPlayers.map((p) => playerIdOf(p))
+    return res.json({
+      success: true,
+      message: `${deletedPlayers.length} player${deletedPlayers.length === 1 ? '' : 's'} deleted`,
+      data: {
+        deletedCount: deletedPlayers.length,
+        deletedIds,
+      },
+    })
+  } catch (err) {
+    console.error(err)
+    return res.status(500).json({ success: false, message: 'Failed to delete players' })
   } finally {
     await session.endSession()
   }

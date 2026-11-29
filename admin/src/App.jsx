@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   addPlayer,
   adminLogin,
@@ -8,6 +8,7 @@ import {
   updatePlayerWallet,
   togglePlayerSuspension,
   deletePlayer,
+  deletePlayers,
   fetchPlayerHistory,
   listHeroBanners,
   addHeroBanner,
@@ -331,12 +332,42 @@ function Login({ onLogin }) {
   )
 }
 
+function IndeterminateCheckbox({
+  checked,
+  indeterminate = false,
+  disabled = false,
+  onChange,
+  ariaLabel,
+  className = '',
+}) {
+  const inputRef = useRef(null)
+
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.indeterminate = Boolean(indeterminate)
+    }
+  }, [indeterminate])
+
+  return (
+    <input
+      ref={inputRef}
+      type="checkbox"
+      className={`admin-checkbox ${className}`.trim()}
+      checked={checked}
+      disabled={disabled}
+      onChange={onChange}
+      aria-label={ariaLabel}
+    />
+  )
+}
+
 function PlayerActionButtons({
   player,
   isEditing,
   savingWalletId,
   suspendingPlayerId,
   deletingPlayerId,
+  bulkDeleting = false,
   onStartEdit,
   onSave,
   onCancel,
@@ -347,7 +378,7 @@ function PlayerActionButtons({
   const isWalletSaving = savingWalletId === player.id
   const isSuspending = suspendingPlayerId === player.id
   const isDeleting = deletingPlayerId === player.id
-  const isRowBusy = isWalletSaving || isSuspending || isDeleting
+  const isRowBusy = isWalletSaving || isSuspending || isDeleting || bulkDeleting
 
   if (isEditing) {
     return (
@@ -419,6 +450,7 @@ function PlayerWalletActions({
   savingWalletId,
   suspendingPlayerId,
   deletingPlayerId,
+  bulkDeleting = false,
   onStartEdit,
   onSave,
   onCancel,
@@ -450,6 +482,7 @@ function PlayerWalletActions({
         savingWalletId={savingWalletId}
         suspendingPlayerId={suspendingPlayerId}
         deletingPlayerId={deletingPlayerId}
+        bulkDeleting={bulkDeleting}
         onStartEdit={onStartEdit}
         onSave={onSave}
         onCancel={onCancel}
@@ -471,6 +504,8 @@ function Dashboard({ admin, onLogout }) {
   const [savingWalletId, setSavingWalletId] = useState('')
   const [suspendingPlayerId, setSuspendingPlayerId] = useState('')
   const [deletingPlayerId, setDeletingPlayerId] = useState('')
+  const [selectedPlayerIds, setSelectedPlayerIds] = useState([])
+  const [bulkDeleting, setBulkDeleting] = useState(false)
   const [editingWalletId, setEditingWalletId] = useState('')
   const [historyPlayer, setHistoryPlayer] = useState(null)
   const [playerHistory, setPlayerHistory] = useState([])
@@ -545,6 +580,25 @@ function Dashboard({ admin, onLogout }) {
     })
   }, [players, playerSearch])
 
+  const selectedPlayerIdSet = useMemo(
+    () => new Set(selectedPlayerIds),
+    [selectedPlayerIds],
+  )
+
+  const selectedPlayers = useMemo(
+    () => players.filter((p) => selectedPlayerIdSet.has(p.id)),
+    [players, selectedPlayerIdSet],
+  )
+
+  const selectedVisibleCount = useMemo(
+    () => filteredPlayers.filter((p) => selectedPlayerIdSet.has(p.id)).length,
+    [filteredPlayers, selectedPlayerIdSet],
+  )
+
+  const allVisibleSelected =
+    filteredPlayers.length > 0 && selectedVisibleCount === filteredPlayers.length
+  const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected
+
   async function refreshTabData() {
     setRefreshing(tab)
     setError('')
@@ -565,7 +619,14 @@ function Dashboard({ admin, onLogout }) {
 
   async function refreshPlayers() {
     const res = await listPlayers()
-    setPlayers(res.data || [])
+    const nextPlayers = res.data || []
+    setPlayers(nextPlayers)
+    const nextIds = new Set(nextPlayers.map((p) => p.id))
+    setSelectedPlayerIds((prev) => {
+      if (!prev.length) return prev
+      const filtered = prev.filter((id) => nextIds.has(id))
+      return filtered.length === prev.length ? prev : filtered
+    })
   }
 
   async function refreshBanners() {
@@ -626,6 +687,7 @@ function Dashboard({ admin, onLogout }) {
     setMenuOpen(false)
     setError('')
     setEditingWalletId('')
+    setSelectedPlayerIds([])
     setEditingBannerId('')
     setBannerForm(EMPTY_BANNER_FORM)
     setHistoryPlayer(null)
@@ -775,6 +837,53 @@ function Dashboard({ admin, onLogout }) {
     }
   }
 
+  function applyDeletedPlayers(deletedIds) {
+    const deletedSet = new Set(deletedIds)
+    setPlayers((prev) => prev.filter((p) => !deletedSet.has(p.id)))
+    setSelectedPlayerIds((prev) => prev.filter((id) => !deletedSet.has(id)))
+    if (editingWalletId && deletedSet.has(editingWalletId)) {
+      setEditingWalletId('')
+    }
+    setWalletDrafts((prev) => {
+      let changed = false
+      const next = { ...prev }
+      for (const id of deletedSet) {
+        if (id in next) {
+          delete next[id]
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+    if (historyPlayer && deletedSet.has(historyPlayer.id)) {
+      closePlayerHistory()
+    }
+  }
+
+  function togglePlayerSelection(playerId) {
+    setSelectedPlayerIds((prev) =>
+      prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId],
+    )
+  }
+
+  function toggleSelectAllVisible() {
+    const visibleIds = filteredPlayers.map((p) => p.id)
+    if (!visibleIds.length) return
+    setSelectedPlayerIds((prev) => {
+      const next = new Set(prev)
+      if (allVisibleSelected) {
+        visibleIds.forEach((id) => next.delete(id))
+      } else {
+        visibleIds.forEach((id) => next.add(id))
+      }
+      return [...next]
+    })
+  }
+
+  function clearSelectedPlayers() {
+    setSelectedPlayerIds([])
+  }
+
   async function onDeletePlayer(player) {
     const phoneSuffix = player.phone ? ` (+91 ${player.phone})` : ''
     if (
@@ -789,23 +898,51 @@ function Dashboard({ admin, onLogout }) {
     setDeletingPlayerId(player.id)
     try {
       await deletePlayer(player.id)
-      setPlayers((prev) => prev.filter((p) => p.id !== player.id))
-      if (editingWalletId === player.id) {
-        setEditingWalletId('')
-      }
-      setWalletDrafts((prev) => {
-        if (!(player.id in prev)) return prev
-        const next = { ...prev }
-        delete next[player.id]
-        return next
-      })
-      if (historyPlayer?.id === player.id) {
-        closePlayerHistory()
-      }
+      applyDeletedPlayers([player.id])
     } catch (err) {
       setError(err.message || 'Failed to delete player')
     } finally {
       setDeletingPlayerId('')
+    }
+  }
+
+  async function onDeleteSelectedPlayers() {
+    if (!selectedPlayers.length || bulkDeleting) return
+
+    const count = selectedPlayers.length
+    let confirmMessage
+    if (count === 1) {
+      const p = selectedPlayers[0]
+      const phoneSuffix = p.phone ? ` (+91 ${p.phone})` : ''
+      confirmMessage = `Delete player “${p.username}”${phoneSuffix}? This will permanently delete their account, wallet, and transaction history. This cannot be undone.`
+    } else {
+      const preview = selectedPlayers
+        .slice(0, 5)
+        .map((p) => p.username)
+        .join(', ')
+      const remaining = count > 5 ? ` and ${count - 5} more` : ''
+      confirmMessage = `Delete ${count} selected players (${preview}${remaining})?\n\nThis will permanently delete their accounts, wallets, and transaction history. This cannot be undone.`
+    }
+
+    if (!window.confirm(confirmMessage)) return
+
+    const idsToDelete = selectedPlayers.map((p) => p.id)
+    setError('')
+    setBulkDeleting(true)
+    try {
+      const res = await deletePlayers(idsToDelete)
+      const deletedIds = res?.data?.deletedIds || idsToDelete
+      applyDeletedPlayers(deletedIds)
+
+      if (res?.data?.failedCount > 0) {
+        setError(
+          `Deleted ${res.data.deletedCount} player(s), but ${res.data.failedCount} failed: ${res.data.firstError || 'Unknown error'}`,
+        )
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to delete selected players')
+    } finally {
+      setBulkDeleting(false)
     }
   }
 
@@ -1144,7 +1281,7 @@ function Dashboard({ admin, onLogout }) {
                     <div>
                       <h2 className="admin-section-title">All players</h2>
                       <p className="admin-section-subtitle">
-                        Search by name, phone, or player ID. Edit wallets or open history inline.
+                        Search by name, phone, or player ID. Select multiple players to delete, edit wallets, or open history.
                       </p>
                     </div>
                     <span className="admin-count-badge">
@@ -1152,7 +1289,7 @@ function Dashboard({ admin, onLogout }) {
                     </span>
                   </div>
                   <div className="admin-section-body flush">
-                    <div className="border-b border-[var(--border)] px-4 py-3 sm:px-5">
+                    <div className="border-b border-[var(--border)] px-4 py-3 sm:px-5 space-y-2.5">
                       <div className="admin-toolbar">
                         <div className="admin-search-wrap">
                           <IconSearch />
@@ -1164,7 +1301,59 @@ function Dashboard({ admin, onLogout }) {
                             onChange={(e) => setPlayerSearch(e.target.value)}
                           />
                         </div>
+                        {filteredPlayers.length > 0 ? (
+                          <label className="player-select-all-mobile">
+                            <IndeterminateCheckbox
+                              checked={allVisibleSelected}
+                              indeterminate={someVisibleSelected}
+                              disabled={bulkDeleting}
+                              onChange={toggleSelectAllVisible}
+                              ariaLabel="Select all visible players"
+                            />
+                            <span>
+                              {allVisibleSelected
+                                ? `Deselect all (${filteredPlayers.length})`
+                                : `Select all (${filteredPlayers.length})`}
+                            </span>
+                          </label>
+                        ) : null}
                       </div>
+
+                      {selectedPlayers.length > 0 ? (
+                        <div className="player-bulk-bar" role="region" aria-label="Bulk player actions">
+                          <div className="player-bulk-summary">
+                            <span className="player-bulk-count">
+                              {selectedPlayers.length} player{selectedPlayers.length === 1 ? '' : 's'} selected
+                            </span>
+                            {filteredPlayers.length !== players.length &&
+                            selectedVisibleCount !== selectedPlayers.length ? (
+                              <span className="text-xs text-[var(--muted)]">
+                                ({selectedVisibleCount} in current view)
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="player-bulk-actions">
+                            <button
+                              type="button"
+                              disabled={bulkDeleting}
+                              onClick={clearSelectedPlayers}
+                              className="btn-game btn-ghost btn-compact"
+                            >
+                              Clear selection
+                            </button>
+                            <button
+                              type="button"
+                              disabled={bulkDeleting}
+                              onClick={onDeleteSelectedPlayers}
+                              className="btn-game btn-delete btn-compact"
+                            >
+                              {bulkDeleting
+                                ? 'Deleting…'
+                                : `Delete selected (${selectedPlayers.length})`}
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
 
                     {!filteredPlayers.length ? (
@@ -1186,11 +1375,26 @@ function Dashboard({ admin, onLogout }) {
                         <div className="player-list player-list-mobile">
                           {filteredPlayers.map((p) => {
                             const isEditing = editingWalletId === p.id
+                            const isSelected = selectedPlayerIdSet.has(p.id)
+                            const isDeletingRow = bulkDeleting || deletingPlayerId === p.id
                             const draft =
                               walletDrafts[p.id] ?? String(Number(p.balance ?? 0))
                             return (
-                              <div key={p.id} className="player-card">
-                                <span className="player-avatar">{userInitials(p.username)}</span>
+                              <div
+                                key={p.id}
+                                className={`player-card ${isSelected ? 'is-selected' : ''}`}
+                              >
+                                <div className="player-card-lead">
+                                  <label className="admin-checkbox-hit">
+                                    <IndeterminateCheckbox
+                                      checked={isSelected}
+                                      disabled={isDeletingRow}
+                                      onChange={() => togglePlayerSelection(p.id)}
+                                      ariaLabel={`Select player ${p.username}`}
+                                    />
+                                  </label>
+                                  <span className="player-avatar">{userInitials(p.username)}</span>
+                                </div>
                                 <div className="player-card-main">
                                   <div className="flex items-center gap-2">
                                     <p className="player-card-name">{p.username}</p>
@@ -1219,6 +1423,7 @@ function Dashboard({ admin, onLogout }) {
                                     savingWalletId={savingWalletId}
                                     suspendingPlayerId={suspendingPlayerId}
                                     deletingPlayerId={deletingPlayerId}
+                                    bulkDeleting={bulkDeleting}
                                     onStartEdit={startEditWallet}
                                     onSave={onSaveWallet}
                                     onCancel={cancelEditWallet}
@@ -1240,6 +1445,20 @@ function Dashboard({ admin, onLogout }) {
                           <table className="data-table min-w-full">
                             <thead>
                               <tr>
+                                <th className="table-select-col">
+                                  <label
+                                    className="admin-checkbox-hit"
+                                    title="Select all visible players"
+                                  >
+                                    <IndeterminateCheckbox
+                                      checked={allVisibleSelected}
+                                      indeterminate={someVisibleSelected}
+                                      disabled={bulkDeleting || !filteredPlayers.length}
+                                      onChange={toggleSelectAllVisible}
+                                      ariaLabel="Select all visible players"
+                                    />
+                                  </label>
+                                </th>
                                 <th>Player</th>
                                 <th>Status</th>
                                 <th>Phone</th>
@@ -1251,10 +1470,25 @@ function Dashboard({ admin, onLogout }) {
                             <tbody>
                               {filteredPlayers.map((p) => {
                                 const isEditing = editingWalletId === p.id
+                                const isSelected = selectedPlayerIdSet.has(p.id)
+                                const isDeletingRow = bulkDeleting || deletingPlayerId === p.id
                                 const draft =
                                   walletDrafts[p.id] ?? String(Number(p.balance ?? 0))
                                 return (
-                                  <tr key={p.id}>
+                                  <tr
+                                    key={p.id}
+                                    className={isSelected ? 'is-selected' : undefined}
+                                  >
+                                    <td className="table-select-col">
+                                      <label className="admin-checkbox-hit">
+                                        <IndeterminateCheckbox
+                                          checked={isSelected}
+                                          disabled={isDeletingRow}
+                                          onChange={() => togglePlayerSelection(p.id)}
+                                          ariaLabel={`Select player ${p.username}`}
+                                        />
+                                      </label>
+                                    </td>
                                     <td>
                                       <div className="flex items-center gap-3">
                                         <span className="player-avatar">{userInitials(p.username)}</span>
@@ -1311,6 +1545,7 @@ function Dashboard({ admin, onLogout }) {
                                         savingWalletId={savingWalletId}
                                         suspendingPlayerId={suspendingPlayerId}
                                         deletingPlayerId={deletingPlayerId}
+                                        bulkDeleting={bulkDeleting}
                                         onStartEdit={startEditWallet}
                                         onSave={onSaveWallet}
                                         onCancel={cancelEditWallet}
