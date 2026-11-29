@@ -357,3 +357,53 @@ export async function togglePlayerSuspension(req, res) {
     return res.status(500).json({ success: false, message: 'Failed to update player suspension' })
   }
 }
+
+/** DELETE /api/admin/player/:id (or POST /api/admin/player/delete) */
+export async function deletePlayer(req, res) {
+  const playerId = String(
+    req.params?.id || req.body?.playerId || req.body?.userId || req.query?.playerId || '',
+  ).trim()
+
+  if (!playerId || !mongoose.Types.ObjectId.isValid(playerId)) {
+    return res.status(400).json({ success: false, message: 'Valid playerId is required' })
+  }
+
+  const session = await mongoose.startSession()
+  let deletedPlayer = null
+
+  try {
+    await session.withTransaction(async () => {
+      const player = await Player.findById(playerId).session(session).lean()
+      if (!player) return
+
+      await Promise.all([
+        Player.deleteOne({ _id: player._id }, { session }),
+        Wallet.deleteMany(
+          { $or: [{ userId: player._id }, { playerId: player._id }] },
+          { session },
+        ),
+        GapWalletTransaction.deleteMany({ userId: player._id }, { session }),
+      ])
+      deletedPlayer = player
+    })
+
+    if (!deletedPlayer) {
+      return res.status(404).json({ success: false, message: 'Player not found' })
+    }
+
+    return res.json({
+      success: true,
+      message: `Player ${deletedPlayer.username} deleted`,
+      data: {
+        id: playerIdOf(deletedPlayer),
+        username: deletedPlayer.username,
+        phone: deletedPlayer.phone,
+      },
+    })
+  } catch (err) {
+    console.error(err)
+    return res.status(500).json({ success: false, message: 'Failed to delete player' })
+  } finally {
+    await session.endSession()
+  }
+}

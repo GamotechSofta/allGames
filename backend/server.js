@@ -173,6 +173,13 @@ app.get('/api/v1/auth/me', authRequired, async (req, res) => {
 /** Player JWT balance (GET) — registered before GAP wallet router mount */
 app.get('/api/v1/wallet/balance', authRequired, async (req, res) => {
   try {
+    const player = await findPlayerById(req.playerId)
+    if (!player) {
+      return res.status(404).json({ success: false, message: 'Player not found' })
+    }
+    if (player.isSuspended) {
+      return res.status(403).json({ success: false, message: 'Account is suspended' })
+    }
     const wallet = await getWallet(req.playerId)
     return res.json({
       success: true,

@@ -161,6 +161,19 @@ select.admin-input option {
   color: #fecaca;
 }
 
+.btn-delete {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.35);
+  box-shadow: none;
+}
+
+.btn-delete:not(:disabled):hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #ffffff;
+}
+
 .btn-ghost {
   color: var(--text);
   background: transparent;

@@ -7,6 +7,7 @@ import {
   setAdmin,
   updatePlayerWallet,
   togglePlayerSuspension,
+  deletePlayer,
   fetchPlayerHistory,
   listHeroBanners,
   addHeroBanner,
@@ -330,87 +331,132 @@ function Login({ onLogin }) {
   )
 }
 
+function PlayerActionButtons({
+  player,
+  isEditing,
+  savingWalletId,
+  suspendingPlayerId,
+  deletingPlayerId,
+  onStartEdit,
+  onSave,
+  onCancel,
+  onHistory,
+  onToggleSuspension,
+  onDelete,
+}) {
+  const isWalletSaving = savingWalletId === player.id
+  const isSuspending = suspendingPlayerId === player.id
+  const isDeleting = deletingPlayerId === player.id
+  const isRowBusy = isWalletSaving || isSuspending || isDeleting
+
+  if (isEditing) {
+    return (
+      <div className="player-actions">
+        <button
+          type="button"
+          disabled={isRowBusy}
+          onClick={() => onSave(player)}
+          className="btn-game btn-play btn-compact"
+        >
+          {isWalletSaving ? 'Saving…' : 'Save'}
+        </button>
+        <button
+          type="button"
+          disabled={isRowBusy}
+          onClick={onCancel}
+          className="btn-game btn-ghost btn-compact"
+        >
+          Cancel
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="player-actions flex-wrap gap-1.5">
+      <button
+        type="button"
+        disabled={isRowBusy}
+        onClick={() => onStartEdit(player)}
+        className="btn-game btn-ghost btn-compact"
+      >
+        Edit wallet
+      </button>
+      <button
+        type="button"
+        disabled={isRowBusy}
+        onClick={() => onHistory(player)}
+        className="btn-game btn-play btn-compact"
+      >
+        History
+      </button>
+      <button
+        type="button"
+        disabled={isRowBusy}
+        onClick={() => onToggleSuspension(player)}
+        className={`btn-game btn-compact ${player.isSuspended ? 'btn-play' : 'btn-danger'}`}
+        title={player.isSuspended ? 'Reactivate player and allow login' : 'Suspend player and prevent login'}
+      >
+        {isSuspending ? 'Saving…' : player.isSuspended ? 'Unsuspend' : 'Suspend'}
+      </button>
+      <button
+        type="button"
+        disabled={isRowBusy}
+        onClick={() => onDelete(player)}
+        className="btn-game btn-delete btn-compact"
+        title={`Delete player ${player.username}`}
+      >
+        {isDeleting ? 'Deleting…' : 'Delete'}
+      </button>
+    </div>
+  )
+}
+
 function PlayerWalletActions({
   player,
   isEditing,
   draft,
   savingWalletId,
   suspendingPlayerId,
+  deletingPlayerId,
   onStartEdit,
   onSave,
   onCancel,
   onHistory,
   onToggleSuspension,
+  onDelete,
   onDraftChange,
   compact = false,
 }) {
   return (
     <>
       {isEditing ? (
-        <>
-          <input
-            type="number"
-            min={0}
-            autoFocus
-            className={`admin-input text-xs ${compact ? 'player-balance-input' : ''}`}
-            value={draft}
-            onChange={(e) => onDraftChange(player.id, e.target.value)}
-          />
-          <div className="player-actions">
-            <button
-              type="button"
-              disabled={savingWalletId === player.id}
-              onClick={() => onSave(player)}
-              className="btn-game btn-play btn-compact"
-            >
-              {savingWalletId === player.id ? 'Saving…' : 'Save'}
-            </button>
-            <button
-              type="button"
-              disabled={savingWalletId === player.id}
-              onClick={onCancel}
-              className="btn-game btn-ghost btn-compact"
-            >
-              Cancel
-            </button>
-          </div>
-        </>
+        <input
+          type="number"
+          min={0}
+          autoFocus
+          className={`admin-input text-xs ${compact ? 'player-balance-input' : ''}`}
+          value={draft}
+          onChange={(e) => onDraftChange(player.id, e.target.value)}
+        />
       ) : (
-        <>
-          <span className="player-balance">
-            <CurrencyAmount value={player.balance ?? 0} />
-          </span>
-          <div className="player-actions flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => onStartEdit(player)}
-              className="btn-game btn-ghost btn-compact"
-            >
-              Edit wallet
-            </button>
-            <button
-              type="button"
-              onClick={() => onHistory(player)}
-              className="btn-game btn-play btn-compact"
-            >
-              History
-            </button>
-            <button
-              type="button"
-              disabled={suspendingPlayerId === player.id}
-              onClick={() => onToggleSuspension(player)}
-              className={`btn-game btn-compact ${player.isSuspended ? 'btn-play' : 'btn-danger'}`}
-              title={player.isSuspended ? 'Reactivate player account' : 'Suspend player and prevent login'}
-            >
-              {suspendingPlayerId === player.id
-                ? 'Saving…'
-                : player.isSuspended
-                  ? 'Unsuspend'
-                  : 'Suspend'}
-            </button>
-          </div>
-        </>
+        <span className="player-balance">
+          <CurrencyAmount value={player.balance ?? 0} />
+        </span>
       )}
+      <PlayerActionButtons
+        player={player}
+        isEditing={isEditing}
+        savingWalletId={savingWalletId}
+        suspendingPlayerId={suspendingPlayerId}
+        deletingPlayerId={deletingPlayerId}
+        onStartEdit={onStartEdit}
+        onSave={onSave}
+        onCancel={onCancel}
+        onHistory={onHistory}
+        onToggleSuspension={onToggleSuspension}
+        onDelete={onDelete}
+      />
     </>
   )
 }
@@ -424,6 +470,7 @@ function Dashboard({ admin, onLogout }) {
   const [busy, setBusy] = useState(false)
   const [savingWalletId, setSavingWalletId] = useState('')
   const [suspendingPlayerId, setSuspendingPlayerId] = useState('')
+  const [deletingPlayerId, setDeletingPlayerId] = useState('')
   const [editingWalletId, setEditingWalletId] = useState('')
   const [historyPlayer, setHistoryPlayer] = useState(null)
   const [playerHistory, setPlayerHistory] = useState([])
@@ -725,6 +772,40 @@ function Dashboard({ admin, onLogout }) {
       setError(err.message || `Failed to ${action} player`)
     } finally {
       setSuspendingPlayerId('')
+    }
+  }
+
+  async function onDeletePlayer(player) {
+    const phoneSuffix = player.phone ? ` (+91 ${player.phone})` : ''
+    if (
+      !window.confirm(
+        `Delete player “${player.username}”${phoneSuffix}? This will permanently delete their account, wallet, and transaction history. This cannot be undone.`,
+      )
+    ) {
+      return
+    }
+
+    setError('')
+    setDeletingPlayerId(player.id)
+    try {
+      await deletePlayer(player.id)
+      setPlayers((prev) => prev.filter((p) => p.id !== player.id))
+      if (editingWalletId === player.id) {
+        setEditingWalletId('')
+      }
+      setWalletDrafts((prev) => {
+        if (!(player.id in prev)) return prev
+        const next = { ...prev }
+        delete next[player.id]
+        return next
+      })
+      if (historyPlayer?.id === player.id) {
+        closePlayerHistory()
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to delete player')
+    } finally {
+      setDeletingPlayerId('')
     }
   }
 
@@ -1137,11 +1218,13 @@ function Dashboard({ admin, onLogout }) {
                                     draft={draft}
                                     savingWalletId={savingWalletId}
                                     suspendingPlayerId={suspendingPlayerId}
+                                    deletingPlayerId={deletingPlayerId}
                                     onStartEdit={startEditWallet}
                                     onSave={onSaveWallet}
                                     onCancel={cancelEditWallet}
                                     onHistory={openPlayerHistory}
                                     onToggleSuspension={onToggleSuspension}
+                                    onDelete={onDeletePlayer}
                                     onDraftChange={(id, value) =>
                                       setWalletDrafts((prev) => ({ ...prev, [id]: value }))
                                     }
@@ -1222,56 +1305,19 @@ function Dashboard({ admin, onLogout }) {
                                       )}
                                     </td>
                                     <td>
-                                      {isEditing ? (
-                                        <div className="player-actions">
-                                          <button
-                                            type="button"
-                                            disabled={savingWalletId === p.id}
-                                            onClick={() => onSaveWallet(p)}
-                                            className="btn-game btn-play btn-compact"
-                                          >
-                                            {savingWalletId === p.id ? 'Saving…' : 'Save'}
-                                          </button>
-                                          <button
-                                            type="button"
-                                            disabled={savingWalletId === p.id}
-                                            onClick={cancelEditWallet}
-                                            className="btn-game btn-ghost btn-compact"
-                                          >
-                                            Cancel
-                                          </button>
-                                        </div>
-                                      ) : (
-                                        <div className="player-actions flex-wrap gap-1.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => startEditWallet(p)}
-                                            className="btn-game btn-ghost btn-compact"
-                                          >
-                                            Edit wallet
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => openPlayerHistory(p)}
-                                            className="btn-game btn-play btn-compact"
-                                          >
-                                            History
-                                          </button>
-                                          <button
-                                            type="button"
-                                            disabled={suspendingPlayerId === p.id}
-                                            onClick={() => onToggleSuspension(p)}
-                                            className={`btn-game btn-compact ${p.isSuspended ? 'btn-play' : 'btn-danger'}`}
-                                            title={p.isSuspended ? 'Reactivate player and allow login' : 'Suspend player and prevent login'}
-                                          >
-                                            {suspendingPlayerId === p.id
-                                              ? 'Saving…'
-                                              : p.isSuspended
-                                                ? 'Unsuspend'
-                                                : 'Suspend'}
-                                          </button>
-                                        </div>
-                                      )}
+                                      <PlayerActionButtons
+                                        player={p}
+                                        isEditing={isEditing}
+                                        savingWalletId={savingWalletId}
+                                        suspendingPlayerId={suspendingPlayerId}
+                                        deletingPlayerId={deletingPlayerId}
+                                        onStartEdit={startEditWallet}
+                                        onSave={onSaveWallet}
+                                        onCancel={cancelEditWallet}
+                                        onHistory={openPlayerHistory}
+                                        onToggleSuspension={onToggleSuspension}
+                                        onDelete={onDeletePlayer}
+                                      />
                                     </td>
                                   </tr>
                                 )
