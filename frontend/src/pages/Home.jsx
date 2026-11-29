@@ -264,7 +264,7 @@ export default function Home() {
     const fromState = location.state?.tab
     const fromQuery = new URLSearchParams(window.location.search).get('tab')
     const fromStore = sessionStorage.getItem('allgames_tab')
-    const allowed = ['lobby', 'history', 'wallet']
+    const allowed = ['lobby', 'games', 'history', 'wallet']
     if (allowed.includes(fromState)) return fromState
     if (allowed.includes(fromQuery)) return fromQuery
     if (allowed.includes(fromStore)) return fromStore
@@ -287,6 +287,7 @@ export default function Home() {
   const [copiedId, setCopiedId] = useState('')
   const [historyFilter, setHistoryFilter] = useState('all')
   const [activeCategory, setActiveCategory] = useState('all')
+  const [allGamesQuery, setAllGamesQuery] = useState('')
   const recTrackRef = useRef(null)
   const gamesGridRef = useRef(null)
 
@@ -299,7 +300,7 @@ export default function Home() {
   useEffect(() => {
     const fromState = location.state?.tab
     const fromQuery = searchParams.get('tab')
-    const allowed = ['lobby', 'history', 'wallet']
+    const allowed = ['lobby', 'games', 'history', 'wallet']
     if (allowed.includes(fromState)) {
       setTab(fromState)
       navigate(location.pathname, { replace: true, state: {} })
@@ -428,7 +429,21 @@ export default function Home() {
 
   const recommendedGames = useMemo(() => {
     const active = (Array.isArray(games) ? games : []).filter((g) => g && !g.maintenanceMode)
-    return active.slice(0, 12)
+    if (active.length <= 1) return active
+    // Interleave from the end and middle so Recommended Games has a distinct sequence from All Games
+    const reversed = [...active].reverse()
+    const picked = []
+    let left = 0
+    let right = reversed.length - 1
+    while (left <= right && picked.length < 12) {
+      picked.push(reversed[left])
+      if (left !== right && picked.length < 12) {
+        picked.push(reversed[right])
+      }
+      left += 1
+      right -= 1
+    }
+    return picked
   }, [games])
 
   const ludoGame = useMemo(() => {
@@ -505,6 +520,7 @@ export default function Home() {
   }
 
   const showLobby = tab === 'lobby'
+  const showGamesPage = tab === 'games'
   const showHistory = tab === 'history'
   const showWallet = tab === 'wallet'
 
@@ -968,6 +984,112 @@ export default function Home() {
               </div>
             ) : null}
 
+            {showGamesPage ? (
+              <div className="space-y-6 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-2xl font-bold tracking-wide text-white m-0">
+                      All Games
+                    </h2>
+                    <p className="mt-1 text-sm text-[var(--muted)]">
+                      Browse all {games.length} games organized by category
+                    </p>
+                  </div>
+                  <div className="games-search-wrap" style={{ marginBottom: 0 }}>
+                    <IconSearch />
+                    <input
+                      type="search"
+                      value={allGamesQuery}
+                      onChange={(e) => setAllGamesQuery(e.target.value)}
+                      placeholder="Search any game…"
+                      aria-label="Search all games"
+                      className="games-search-input"
+                    />
+                  </div>
+                </div>
+
+                {lobbyCategories.length > 0 ? (
+                  <div className="games-category-bar border-b border-white/10" role="tablist" aria-label="Filter all games by category">
+                    {lobbyCategories.map((cat) => {
+                      const isActive = activeCategory === cat.id
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          className={`games-cat-pill ${isActive ? 'is-active' : ''}`}
+                          onClick={() => setActiveCategory(cat.id)}
+                        >
+                          <span>{cat.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : null}
+
+                {groupedGamesByCategory
+                  .filter((group) => activeCategory === 'all' || group.id === activeCategory)
+                  .map((group) => {
+                    const q = allGamesQuery.trim().toLowerCase()
+                    const visibleGames = q
+                      ? group.games.filter((g) =>
+                          `${g.name || ''} ${g.code || ''}`.toLowerCase().includes(q),
+                        )
+                      : group.games
+                    if (!visibleGames.length) return null
+                    return (
+                      <section key={group.id} className="space-y-3" aria-label={group.label}>
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-display text-lg font-bold tracking-wide text-white m-0">
+                            {group.label}
+                          </h3>
+                          <span className="text-xs font-semibold text-amber-300/90">
+                            {visibleGames.length} {visibleGames.length === 1 ? 'Game' : 'Games'}
+                          </span>
+                        </div>
+                        <div className="games-grid">
+                          {visibleGames.map((g) => {
+                            const thumbUrl = resolveAssetUrl(g.thumbnail)
+                            return (
+                              <article key={g.id || g.code || g.slug || g.name} className="games-card">
+                                <button
+                                  type="button"
+                                  className="games-card-link"
+                                  aria-label={`Play ${g.name}`}
+                                  title={g.name}
+                                  onClick={() => launchSelectedGame(g)}
+                                >
+                                  <div className="games-thumb-wrap">
+                                    {thumbUrl ? (
+                                      <img
+                                        src={thumbUrl}
+                                        alt={g.name}
+                                        className="games-thumb"
+                                        loading="lazy"
+                                        onError={(e) => {
+                                          if (g.defaultThumbnail && e.currentTarget.src !== g.defaultThumbnail) {
+                                            e.currentTarget.src = g.defaultThumbnail
+                                          }
+                                        }}
+                                      />
+                                    ) : (
+                                      <div className="games-thumb-fallback">
+                                        <span className="games-thumb-fallback-name">{g.name || 'Game'}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </button>
+                              </article>
+                            )
+                          })}
+                        </div>
+                      </section>
+                    )
+                  })}
+              </div>
+            ) : null}
+
             {showHistory ? (
               <div>
                 <div className="mb-4">
@@ -1226,17 +1348,48 @@ export default function Home() {
         </div>
 
         <nav className="mobile-bottom-dock" aria-label="Mobile Navigation">
-          {NAV.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`dock-item ${tab === id ? 'is-active' : ''}`}
-              onClick={() => selectTab(id)}
-            >
-              <Icon />
-              <span>{label}</span>
-            </button>
-          ))}
+          <button
+            type="button"
+            className={`dock-item ${tab === 'lobby' ? 'is-active' : ''}`}
+            onClick={() => {
+              selectTab('lobby')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+          >
+            <IconHome />
+            <span>Lobby</span>
+          </button>
+
+          <button
+            type="button"
+            className={`dock-item ${tab === 'games' ? 'is-active' : ''}`}
+            onClick={() => {
+              setActiveCategory('all')
+              selectTab('games')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+          >
+            <IconRoulette />
+            <span>All Games</span>
+          </button>
+
+          <button
+            type="button"
+            className={`dock-item ${tab === 'history' ? 'is-active' : ''}`}
+            onClick={() => selectTab('history')}
+          >
+            <IconHistory />
+            <span>History</span>
+          </button>
+
+          <button
+            type="button"
+            className={`dock-item ${tab === 'wallet' ? 'is-active' : ''}`}
+            onClick={() => selectTab('wallet')}
+          >
+            <IconProfile />
+            <span>Profile</span>
+          </button>
         </nav>
       </div>
     </div>
