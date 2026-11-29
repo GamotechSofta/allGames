@@ -709,7 +709,7 @@ export default function Home() {
             onClick={() => selectTab('history')}
           >
             <IconHistory />
-            <span className="nav-item-label flex-1 text-left">Bet History</span>
+            <span className={`nav-item-label ${sidebarExpanded || menuOpen ? 'flex-1 text-left' : ''}`}>Bet History</span>
             {sidebarExpanded || menuOpen ? (
               <span className="text-orange-400">
                 <IconChevronRight />
