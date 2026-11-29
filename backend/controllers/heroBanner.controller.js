@@ -1,8 +1,15 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { nanoid } from 'nanoid'
+import sharp from 'sharp'
 import { HeroBanner } from '../models/heroBanner.model.js'
+
+const BANNERS_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads', 'banners')
 
 function normalizeUrl(value) {
   const raw = String(value || '').trim()
   if (!raw) return ''
+  if (raw.startsWith('/uploads/')) return raw
   try {
     const url = new URL(raw)
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return ''
@@ -91,6 +98,53 @@ export async function listHeroBanners(_req, res) {
     return res.status(500).json({
       success: false,
       message: error.message || 'Failed to list hero banners',
+    })
+  }
+}
+
+/** POST /api/admin/hero-banners/upload — convert uploaded image to optimized WebP */
+export async function uploadHeroBannerImage(req, res) {
+  try {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({
+        success: false,
+        message: 'Image file is required',
+      })
+    }
+
+    const deviceType = normalizeDeviceType(req.body?.deviceType)
+    const maxWidth = deviceType === 'mobile' ? 800 : 1440
+    const quality = deviceType === 'mobile' ? 72 : 76
+
+    await fs.mkdir(BANNERS_UPLOAD_DIR, { recursive: true })
+
+    const filename = `banner-${nanoid(12)}.webp`
+    const outPath = path.join(BANNERS_UPLOAD_DIR, filename)
+
+    const { data, info } = await sharp(req.file.buffer)
+      .rotate()
+      .resize({ width: maxWidth, withoutEnlargement: true })
+      .webp({ quality, effort: 6 })
+      .toBuffer({ resolveWithObject: true })
+
+    await fs.writeFile(outPath, data)
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        url: `/uploads/banners/${filename}`,
+        sizeBytes: info.size,
+        width: info.width,
+        height: info.height,
+        format: 'webp',
+      },
+      message: 'Banner converted to WebP',
+    })
+  } catch (error) {
+    console.error('[HERO] upload error', error)
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to convert and upload banner',
     })
   }
 }

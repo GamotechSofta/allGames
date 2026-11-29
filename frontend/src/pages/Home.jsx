@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { fetchHistory, fetchHeroBanners, fetchGames } from '../api'
@@ -38,6 +38,22 @@ function userInitials(name) {
 function historyKind(row) {
   return String(row?.type || row?.kind || '').toUpperCase()
 }
+
+function computeVipTier(txCount) {
+  if (txCount >= 100) return { name: 'Platinum VIP', next: 'Max Tier', pct: 100 }
+  if (txCount >= 40) return { name: 'Gold VIP', next: `${100 - txCount} bets to Platinum`, pct: Math.min(100, Math.round(((txCount - 40) / 60) * 100)) }
+  if (txCount >= 10) return { name: 'Silver VIP', next: `${40 - txCount} bets to Gold`, pct: Math.min(100, Math.round(((txCount - 10) / 30) * 100)) }
+  return { name: 'Bronze Member', next: `${10 - txCount} bets to Silver`, pct: Math.max(10, Math.round((txCount / 10) * 100)) }
+}
+
+const LIVE_WINNER_SEEDS = [
+  { id: 'w1', player: 'Arjun***', game: 'Aviator', mult: '14.8x', amount: 14800 },
+  { id: 'w2', player: 'Rohan***', game: 'Teen Patti', mult: '4.2x', amount: 9250 },
+  { id: 'w3', player: 'Karan***', game: 'JetX', mult: '22.4x', amount: 22400 },
+  { id: 'w4', player: 'Priya***', game: 'Poker Holdem', mult: '3.5x', amount: 6750 },
+  { id: 'w5', player: 'Vikram***', game: 'Crash', mult: '18.5x', amount: 18500 },
+  { id: 'w6', player: 'Neha***', game: 'Rummy', mult: '2.7x', amount: 5400 },
+]
 
 function IconHome() {
   return (
@@ -132,10 +148,79 @@ function IconMenu() {
   )
 }
 
+function IconSearch() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  )
+}
+
+function IconGem() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3h12l4 6-10 12L2 9Z" />
+      <path d="M2 9h20" />
+    </svg>
+  )
+}
+
+function IconFlame() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 2c.5 4-3 6-3 10a4 4 0 0 0 8 0c0-2.5-1.5-4.5-2-6 2.5 1.5 4 4 4 7a7 7 0 1 1-14 0c0-4 3-7.5 7-11Z" />
+    </svg>
+  )
+}
+
+function IconCards() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="5" width="12" height="16" rx="2" />
+      <path d="M16 7h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2" />
+    </svg>
+  )
+}
+
+function IconChevronLeft() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="15 18 9 12 15 6" />
+    </svg>
+  )
+}
+
+function IconSettings() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+    </svg>
+  )
+}
+
+function IconRoulette() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="3.5" />
+    </svg>
+  )
+}
+
+function IconChevronRight() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  )
+}
+
 const NAV = [
-  { id: 'lobby', label: 'Home', Icon: IconHome },
-  { id: 'history', label: 'History', Icon: IconHistory },
-  { id: 'wallet', label: 'Profile', Icon: IconProfile },
+  { id: 'lobby', label: 'Lobby', Icon: IconHome },
+  { id: 'history', label: 'Bet History', Icon: IconHistory },
+  { id: 'wallet', label: 'VIP & Profile', Icon: IconProfile },
 ]
 
 export default function Home() {
@@ -156,6 +241,7 @@ export default function Home() {
   })
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [sidebarExpanded, setSidebarExpanded] = useState(false)
   const [history, setHistory] = useState([])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [banners, setBanners] = useState([])
@@ -167,6 +253,9 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false)
   const [toastMessage, setToastMessage] = useState('')
   const [copiedId, setCopiedId] = useState('')
+  const [historyFilter, setHistoryFilter] = useState('all')
+  const recTrackRef = useRef(null)
+  const gamesGridRef = useRef(null)
 
   const userId = user?.id || user?.playerId
 
@@ -206,6 +295,33 @@ export default function Home() {
   }
 
   const moneyHistory = useMemo(() => history, [history])
+  const vip = useMemo(() => computeVipTier(history.length), [history.length])
+
+  const filteredHistory = useMemo(() => {
+    if (historyFilter === 'credits') {
+      return moneyHistory.filter((r) => ['CREDIT', 'WIN'].includes(historyKind(r)))
+    }
+    if (historyFilter === 'debits') {
+      return moneyHistory.filter((r) => ['DEBIT', 'BET'].includes(historyKind(r)))
+    }
+    return moneyHistory
+  }, [moneyHistory, historyFilter])
+
+  const liveWinners = useMemo(() => {
+    const realWins = moneyHistory
+      .filter((r) => ['CREDIT', 'WIN'].includes(historyKind(r)) && Number(r.amount) > 0)
+      .slice(0, 6)
+      .map((r, idx) => ({
+        id: `real-${r.id || r.transactionId || idx}`,
+        player: user?.username ? `${String(user.username).slice(0, 3)}***` : 'You',
+        game: r.gameId || 'Casino Win',
+        mult: 'WIN',
+        amount: Math.abs(Number(r.amount) || 0),
+      }))
+
+    const base = [...realWins, ...LIVE_WINNER_SEEDS]
+    return [...base, ...base]
+  }, [moneyHistory, user?.username])
 
   function loadGames() {
     setGamesLoading(true)
@@ -277,6 +393,16 @@ export default function Home() {
     }
   }, [menuOpen])
 
+  const recommendedGames = useMemo(() => {
+    const active = (Array.isArray(games) ? games : []).filter((g) => g && !g.maintenanceMode)
+    return active.slice(0, 12)
+  }, [games])
+
+  const ludoGame = useMemo(() => {
+    const active = (Array.isArray(games) ? games : []).filter((g) => g && !g.maintenanceMode)
+    return active.find((g) => /ludo/i.test(`${g.name || ''} ${g.code || ''} ${g.id || ''} ${g.slug || ''}`)) || null
+  }, [games])
+
   if (loading) {
     return (
       <div className="flex min-h-svh items-center justify-center bg-[var(--bg)]">
@@ -321,8 +447,33 @@ export default function Home() {
   const showHistory = tab === 'history'
   const showWallet = tab === 'wallet'
 
+  function launchSelectedGame(game) {
+    if (!game) return
+    const gid = game.id || game.code || game.slug || 'game'
+    navigate(`/play/${encodeURIComponent(gid)}`, {
+      state: { game },
+    })
+  }
+
+  function scrollRecommended(dir) {
+    const el = recTrackRef.current
+    if (!el) return
+    el.scrollBy({ left: dir * 320, behavior: 'smooth' })
+  }
+
+  function jumpToGamesSection() {
+    selectTab('lobby')
+    requestAnimationFrame(() => {
+      gamesGridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
   return (
-    <div className={`dash text-[var(--text)] ${menuOpen ? 'menu-open' : ''}`}>
+    <div
+      className={`dash text-[var(--text)] ${menuOpen ? 'menu-open' : ''} ${
+        sidebarExpanded ? 'sidebar-expanded' : ''
+      }`}
+    >
       {toastMessage ? (
         <div className="toast-bubble" role="status">
           <span>{toastMessage}</span>
@@ -336,7 +487,11 @@ export default function Home() {
         onClick={() => setMenuOpen(false)}
       />
 
-      <aside className="dash-sidebar">
+      <aside
+        className="dash-sidebar"
+        onMouseEnter={() => setSidebarExpanded(true)}
+        onMouseLeave={() => setSidebarExpanded(false)}
+      >
         <button
           type="button"
           className="menu-close-btn"
@@ -350,45 +505,125 @@ export default function Home() {
           <Link
             to="/"
             aria-label="123Games Home"
+            title="123Games Lobby"
             onClick={() => {
               selectTab('lobby')
-              window.scrollTo({ top: 0 })
+              window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
-            className="inline-flex items-center"
+            className="inline-flex items-center gap-2.5"
           >
-            <img src={siteLogo} alt="123Games" className="site-logo" />
+            {sidebarExpanded || menuOpen ? (
+              <span className="font-display text-sm font-extrabold tracking-widest text-white">
+                123GAMES
+              </span>
+            ) : null}
+            <span className="rail-logo-badge">PLAY</span>
           </Link>
+
+          <button
+            type="button"
+            className="rail-expand-btn hidden md:grid place-items-center w-7 h-7 rounded-lg border border-white/10 bg-white/5 text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            onClick={() => setSidebarExpanded((v) => !v)}
+          >
+            {sidebarExpanded ? <IconChevronLeft /> : <IconChevronRight />}
+          </button>
         </div>
 
         <nav className="nav-list" aria-label="Main">
-          {NAV.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`nav-item ${tab === id ? 'is-active' : ''}`}
-              onClick={() => selectTab(id)}
-            >
-              <Icon />
-              <span className="nav-item-label">{label}</span>
-            </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-footer">
-          <div className="nav-divider" />
           <button
             type="button"
-            className="sidebar-support-btn border border-orange-600"
+            title="For You"
+            className={`nav-item ${tab === 'lobby' ? 'is-active' : ''}`}
+            onClick={() => selectTab('lobby')}
+          >
+            <IconGem />
+            <span className="nav-item-label">For You</span>
+          </button>
+
+          <button
+            type="button"
+            title="Search"
+            className="nav-item"
+            onClick={jumpToGamesSection}
+          >
+            <IconSearch />
+            <span className="nav-item-label">Search</span>
+          </button>
+
+          <div className="nav-section-label">Live Casino</div>
+
+          <button
+            type="button"
+            title="All Games"
+            className="nav-item"
+            onClick={jumpToGamesSection}
+          >
+            <IconRoulette />
+            <span className="nav-item-label">All Games</span>
+          </button>
+
+          <button
+            type="button"
+            title="Crash &amp; Shows"
+            className="nav-item"
+            onClick={jumpToGamesSection}
+          >
+            <IconFlame />
+            <span className="nav-item-label">Crash &amp; Shows</span>
+          </button>
+
+          <button
+            type="button"
+            title="Card Tables"
+            className="nav-item"
+            onClick={jumpToGamesSection}
+          >
+            <IconCards />
+            <span className="nav-item-label">Card Tables</span>
+          </button>
+
+          <div className="my-2 h-px w-full bg-white/10" />
+
+          <button
+            type="button"
+            title="Bet History"
+            className={`nav-item ${tab === 'history' ? 'is-active' : ''}`}
+            onClick={() => selectTab('history')}
+          >
+            <IconHistory />
+            <span className="nav-item-label flex-1 text-left">Bet History</span>
+            {sidebarExpanded || menuOpen ? (
+              <span className="text-orange-400">
+                <IconChevronRight />
+              </span>
+            ) : null}
+          </button>
+
+          <button
+            type="button"
+            title="Settings &amp; Profile"
+            className={`nav-item ${tab === 'wallet' ? 'is-active' : ''}`}
+            onClick={() => selectTab('wallet')}
+          >
+            <IconSettings />
+            <span className="nav-item-label">Settings</span>
+          </button>
+        </nav>
+
+        <div className="sidebar-footer w-full flex flex-col items-center gap-2">
+          <button
+            type="button"
+            title="Sign Out"
+            className="nav-item text-rose-300 hover:bg-rose-500/15 hover:text-rose-200"
             onClick={() => {
               setMenuOpen(false)
               logout()
             }}
           >
-            <span className="sidebar-support-left">
-              <IconLogout />
-              <span>Sign Out</span>
-            </span>
-            <span className="sidebar-badge">Exit</span>
+            <IconLogout />
+            <span className="nav-item-label">Sign Out</span>
           </button>
         </div>
       </aside>
@@ -426,22 +661,30 @@ export default function Home() {
           </div>
         </div>
 
-        <header className="dash-header">
-          <div className="flex items-center gap-2.5">
-            <p className="text-sm font-semibold text-[var(--muted)]">Welcome back</p>
-          </div>
+        <div className="floating-topbar">
+          <div className="floating-wallet-pill">
+            <button
+              type="button"
+              onClick={() => selectTab('wallet')}
+              className="flex items-center gap-2 text-xs font-semibold text-white/90 hover:text-white transition-colors"
+              title="View Profile"
+            >
+              <span className="w-5 h-5 rounded-full bg-white/15 grid place-items-center text-[0.6rem] font-bold">
+                {userInitials(user.username)}
+              </span>
+              <span className="max-w-[7rem] truncate">{user.username || 'Player'}</span>
+            </button>
 
-          <div className="flex items-center gap-2 ml-auto">
-            <div className="chip header-wallet-chip px-2.5 py-1">
-              <div className="leading-tight">
-                <p className="text-[0.52rem] font-bold uppercase tracking-[0.12em] text-white/60 leading-none">
-                  Wallet
-                </p>
-                <p className="font-display text-xs sm:text-sm font-bold tracking-wide text-emerald-400 leading-tight mt-0.5">
-                  ₹{Number(user.balance ?? 0).toLocaleString('en-IN')}
-                </p>
-              </div>
-            </div>
+            <span className="floating-pill-divider" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={() => selectTab('wallet')}
+              className="flex items-center gap-1.5 font-display text-sm font-extrabold tracking-wide text-amber-300 hover:text-amber-200 transition-colors"
+              title="Wallet Balance"
+            >
+              <span>₹ {Number(user.balance ?? 0).toLocaleString('en-IN')}</span>
+            </button>
 
             <button
               type="button"
@@ -449,52 +692,141 @@ export default function Home() {
               disabled={refreshing}
               title="Refresh Balance"
               aria-label="Refresh Balance"
-              className="btn-game btn-purple p-1.5 sm:p-2 text-white hover:text-amber-400 hover:border-amber-400/50 transition-all flex items-center justify-center shrink-0"
+              className="ml-0.5 p-1 rounded-full text-white/75 hover:text-white hover:bg-white/10 transition-colors"
             >
-              <IconRefresh spinning={refreshing} className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => selectTab('wallet')}
-              className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-lg border border-white/10 bg-white/5 hover:border-amber-400/40 transition-colors"
-            >
-              <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 text-black font-extrabold text-[0.62rem] grid place-items-center">
-                {userInitials(user.username)}
-              </div>
-              <span className="text-[0.68rem] font-semibold text-white max-w-[5.5rem] truncate">
-                {user.username || 'Player'}
-              </span>
+              <IconRefresh spinning={refreshing} className="w-3.5 h-3.5" />
             </button>
           </div>
-        </header>
+        </div>
 
-        <div className="dash-body dash-body-single">
-          <section className="min-w-0 space-y-2.5">
+        <div className={`dash-body dash-body-single ${showLobby ? 'dash-body-lobby' : ''}`}>
+          <section className="min-w-0 space-y-4">
             {error ? (
-              <p className="rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-4 py-3 text-sm font-semibold text-[#fecdd3]">
-                {error}
-              </p>
+              <div className={showLobby ? 'lobby-inner pt-3' : ''}>
+                <p className="rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-4 py-3 text-sm font-semibold text-[#fecdd3]">
+                  {error}
+                </p>
+              </div>
             ) : null}
 
             {showLobby ? (
-              <div className="space-y-2.5">
+              <div>
                 <HeroSection
                   banners={banners}
                   loading={bannersLoading}
-                />
-                <GamesGrid
-                  games={games}
-                  loading={gamesLoading}
-                  error={gamesError}
-                  onRetry={loadGames}
-                  onPlay={(game) => {
-                    const gid = game.id || game.code || game.slug || 'game'
-                    navigate(`/play/${encodeURIComponent(gid)}`, {
-                      state: { game },
-                    })
+                  onPlayFeatured={() => {
+                    if (ludoGame) launchSelectedGame(ludoGame)
+                    else if (recommendedGames[0]) launchSelectedGame(recommendedGames[0])
+                    else jumpToGamesSection()
                   }}
                 />
+
+                <div className="lobby-inner space-y-6">
+                  {recommendedGames.length > 0 ? (
+                    <section className="relative z-10 -mt-10 sm:-mt-14" aria-label="Recommended Games">
+                      <div className="flex items-center justify-between gap-3 mb-3">
+                        <h2 className="font-display text-base sm:text-xl font-extrabold tracking-wide text-white m-0 drop-shadow">
+                          Recommended Games
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={jumpToGamesSection}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 backdrop-blur-md px-3 py-1 text-xs font-bold text-white/90 hover:bg-white/15 transition-colors"
+                        >
+                          <span>{games.length}</span>
+                          <span aria-hidden="true">&gt;</span>
+                        </button>
+                      </div>
+
+                      <div className="relative group">
+                        <button
+                          type="button"
+                          onClick={() => scrollRecommended(-1)}
+                          aria-label="Scroll recommended left"
+                          className="hidden sm:grid place-items-center absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/70 border border-white/15 text-white hover:bg-black/90 transition-all opacity-80 group-hover:opacity-100"
+                        >
+                          <IconChevronLeft />
+                        </button>
+
+                        <div
+                          ref={recTrackRef}
+                          className="flex gap-3 overflow-x-auto pb-2 scroll-smooth"
+                          style={{ scrollbarWidth: 'none' }}
+                        >
+                          {recommendedGames.map((game) => (
+                            <button
+                              key={`rec-${game.id || game.code || game.slug}`}
+                              type="button"
+                              onClick={() => launchSelectedGame(game)}
+                              className="group/card relative flex-none w-[10.5rem] sm:w-[13.5rem] aspect-[16/10] rounded-xl overflow-hidden border border-white/12 bg-[var(--panel)] shadow-lg hover:border-amber-400/60 hover:-translate-y-1 transition-all duration-200 text-left cursor-pointer"
+                            >
+                              {game.thumbnail ? (
+                                <img
+                                  src={game.thumbnail}
+                                  alt={game.name}
+                                  className="w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-300"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="w-full h-full grid place-items-center bg-gradient-to-br from-slate-800 to-slate-950 p-2 text-center font-display text-sm font-bold text-white">
+                                  {game.name}
+                                </div>
+                              )}
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80 group-hover/card:opacity-95 transition-opacity" />
+                              <span className="absolute bottom-2 left-2.5 right-2.5 font-display text-xs sm:text-sm font-bold text-white truncate drop-shadow">
+                                {game.name}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => scrollRecommended(1)}
+                          aria-label="Scroll recommended right"
+                          className="hidden sm:grid place-items-center absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/70 border border-white/15 text-white hover:bg-black/90 transition-all opacity-80 group-hover:opacity-100"
+                        >
+                          <IconChevronRight />
+                        </button>
+                      </div>
+                    </section>
+                  ) : null}
+
+                  <section className="winners-bar" aria-label="Live Winners">
+                    <div className="winners-bar-anchor">
+                      <span className="h-2 w-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.85)] animate-pulse" />
+                      <h3 className="winners-title">Live Winners</h3>
+                    </div>
+                    <div className="winners-marquee-wrap">
+                      <div className="winners-track">
+                        {liveWinners.map((win, idx) => (
+                          <div key={`${win.id}-${idx}`} className="winner-card">
+                            <span className="winner-game">{win.game}</span>
+                            <span className="winner-player">{win.player}</span>
+                            <span className="winner-mult">{win.mult}</span>
+                            <span
+                              className={`winner-payout ${
+                                win.amount >= 15000 ? 'is-jackpot' : ''
+                              }`}
+                            >
+                              +₹{Number(win.amount).toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+
+                  <div ref={gamesGridRef}>
+                    <GamesGrid
+                      games={games}
+                      loading={gamesLoading}
+                      error={gamesError}
+                      onRetry={loadGames}
+                      onPlay={launchSelectedGame}
+                    />
+                  </div>
+                </div>
               </div>
             ) : null}
 
@@ -509,8 +841,8 @@ export default function Home() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 mb-4">
-                  <div className="p-3.5 rounded-xl border border-white/10 bg-[var(--panel)]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                  <div className="p-4 rounded-xl border border-white/10 bg-[var(--panel)]">
                     <p className="text-[0.65rem] font-bold uppercase tracking-wider text-[var(--muted)]">
                       Total Credits
                     </p>
@@ -522,7 +854,19 @@ export default function Home() {
                         .toLocaleString('en-IN')}
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-xl border border-white/10 bg-[var(--panel)]">
+                  <div className="p-4 rounded-xl border border-white/10 bg-[var(--panel)]">
+                    <p className="text-[0.65rem] font-bold uppercase tracking-wider text-[var(--muted)]">
+                      Total Debits
+                    </p>
+                    <p className="font-display text-xl font-bold text-rose-400 mt-1">
+                      ₹
+                      {moneyHistory
+                        .filter((r) => ['DEBIT', 'BET'].includes(historyKind(r)))
+                        .reduce((acc, r) => acc + Math.abs(Number(r.amount) || 0), 0)
+                        .toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl border border-white/10 bg-[var(--panel)]">
                     <p className="text-[0.65rem] font-bold uppercase tracking-wider text-[var(--muted)]">
                       Wallet Balance
                     </p>
@@ -530,6 +874,34 @@ export default function Home() {
                       ₹{Number(user.balance ?? 0).toLocaleString('en-IN')}
                     </p>
                   </div>
+                </div>
+
+                <div className="history-tabs" role="tablist" aria-label="Filter wallet history">
+                  {[
+                    { id: 'all', label: 'All Activity', count: moneyHistory.length },
+                    {
+                      id: 'credits',
+                      label: 'Credits / Wins',
+                      count: moneyHistory.filter((r) => ['CREDIT', 'WIN'].includes(historyKind(r))).length,
+                    },
+                    {
+                      id: 'debits',
+                      label: 'Debits / Bets',
+                      count: moneyHistory.filter((r) => ['DEBIT', 'BET'].includes(historyKind(r))).length,
+                    },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={historyFilter === item.id}
+                      className={`history-tab ${historyFilter === item.id ? 'is-active' : ''}`}
+                      onClick={() => setHistoryFilter(item.id)}
+                    >
+                      <span>{item.label}</span>
+                      <span className="history-tab-count">{item.count}</span>
+                    </button>
+                  ))}
                 </div>
 
                 <div className="history-panel">
@@ -540,14 +912,14 @@ export default function Home() {
                         LOADING HISTORY…
                       </p>
                     </div>
-                  ) : !moneyHistory.length ? (
+                  ) : !filteredHistory.length ? (
                     <div className="px-5 py-14 text-center">
                       <p className="font-display text-sm tracking-[0.2em] text-[var(--muted)]">
                         NO WALLET ACTIVITY YET
                       </p>
                     </div>
                   ) : (
-                    moneyHistory.map((row) => {
+                    filteredHistory.map((row) => {
                       const type = historyKind(row)
                       const isDebit = type === 'DEBIT' || type === 'BET'
                       const isCredit = type === 'CREDIT' || type === 'WIN'

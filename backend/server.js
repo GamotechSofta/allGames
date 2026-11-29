@@ -27,7 +27,7 @@ const PORT = Number(process.env.PORT) || 3010
 function parseCorsOrigins() {
   const raw = String(process.env.CORS_ORIGINS || process.env.FRONTEND_URL || '')
     .split(',')
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean)
   if (!raw.length) return true // reflect request origin in dev if unset
   if (raw.includes('*')) return true
@@ -243,6 +243,14 @@ app.get('/api/v1/wallet/history', authRequired, async (req, res) => {
     return res.status(500).json({ success: false, message: 'Failed to load wallet history' })
   }
 })
+
+app.use(
+  '/uploads',
+  express.static('uploads', {
+    maxAge: '365d',
+    immutable: true,
+  }),
+)
 
 app.use('/api/admin', adminRoutes)
 app.use('/api/v1/admin', adminRoutes)

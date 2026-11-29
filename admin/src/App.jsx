@@ -15,6 +15,8 @@ import {
   updateHeroBanner,
   toggleHeroBanner,
   deleteHeroBanner,
+  uploadHeroBannerImage,
+  resolveAssetUrl,
 } from './api'
 import siteLogo from './assets/image.png'
 
@@ -516,6 +518,8 @@ function Dashboard({ admin, onLogout }) {
   const [bannerForm, setBannerForm] = useState(EMPTY_BANNER_FORM)
   const [editingBannerId, setEditingBannerId] = useState('')
   const [bannerFilter, setBannerFilter] = useState('all')
+  const [bannerUploading, setBannerUploading] = useState(false)
+  const [bannerUploadInfo, setBannerUploadInfo] = useState('')
   const [playerForm, setPlayerForm] = useState({
     username: '',
     phone: '',
@@ -710,6 +714,33 @@ function Dashboard({ admin, onLogout }) {
       status: banner.status === 'inactive' ? 'inactive' : 'active',
     })
     setError('')
+  }
+
+  async function onUploadBannerFile(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBannerUploading(true)
+    setBannerUploadInfo('')
+    setError('')
+    try {
+      const deviceType = bannerForm.deviceType === 'mobile' ? 'mobile' : 'desktop'
+      const res = await uploadHeroBannerImage(file, deviceType)
+      const uploaded = res.data || {}
+      if (uploaded.url) {
+        setBannerForm((f) => ({ ...f, image: uploaded.url }))
+        const kb = uploaded.sizeBytes ? `${Math.round(uploaded.sizeBytes / 1024)} KB` : ''
+        const dims = uploaded.width && uploaded.height ? `${uploaded.width}×${uploaded.height}` : ''
+        setBannerUploadInfo(
+          `Converted to WebP${kb ? ` · ${kb}` : ''}${dims ? ` (${dims})` : ''}`,
+        )
+        setNotice('Banner uploaded & converted to fast WebP')
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to upload banner image')
+    } finally {
+      setBannerUploading(false)
+    }
   }
 
   async function onSaveBanner(e) {
@@ -1656,14 +1687,37 @@ function Dashboard({ admin, onLogout }) {
                       </label>
                       <label className="admin-field span-2">
                         <span className="admin-field-label">
+                          Upload banner image (auto-converts to fast WebP)
+                        </span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={bannerUploading}
+                            onChange={onUploadBannerFile}
+                            className="admin-input flex-1 min-w-[14rem]"
+                          />
+                          {bannerUploading ? (
+                            <span className="text-xs font-semibold text-amber-300">
+                              Converting to WebP…
+                            </span>
+                          ) : bannerUploadInfo ? (
+                            <span className="text-xs font-semibold text-emerald-400">
+                              {bannerUploadInfo}
+                            </span>
+                          ) : null}
+                        </div>
+                      </label>
+                      <label className="admin-field span-2">
+                        <span className="admin-field-label">
                           {bannerForm.deviceType === 'mobile'
-                            ? 'Mobile image URL'
-                            : 'Desktop image URL'}
+                            ? 'Mobile image URL or uploaded WebP path'
+                            : 'Desktop image URL or uploaded WebP path'}
                         </span>
                         <input
                           required
-                          type="url"
-                          placeholder="https://…"
+                          type="text"
+                          placeholder="Upload above or paste https://…"
                           className="admin-input"
                           value={bannerForm.image}
                           onChange={(e) =>
@@ -1760,7 +1814,7 @@ function Dashboard({ admin, onLogout }) {
                         {filteredBanners.map((b) => {
                           const isActive = b.status === 'active' || b.isActive
                           const deviceType = b.deviceType === 'mobile' ? 'mobile' : 'desktop'
-                          const previewUrl = b.image || b.mobileImage
+                          const previewUrl = resolveAssetUrl(b.image || b.mobileImage)
                           return (
                             <article key={b._id} className="game-card" style={{ border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden', background: 'var(--panel)' }}>
                               <div style={{ background: '#111' }}>

@@ -2,6 +2,13 @@ const API_ROOT = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3010').
 const AUTH_BASE = `${API_ROOT}/api/v1`
 const USER_KEY = 'allgames_user'
 
+export function resolveAssetUrl(url) {
+  const raw = String(url || '').trim()
+  if (!raw) return ''
+  if (raw.startsWith('/')) return `${API_ROOT}${raw}`
+  return raw
+}
+
 export function getStoredUser() {
   try {
     const raw = localStorage.getItem(USER_KEY)

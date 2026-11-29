@@ -99,6 +99,32 @@ export async function deletePlayers(playerIds) {
 export const fetchPlayerHistory = (playerId, limit = 50) =>
   api(`/admin/player/history?playerId=${encodeURIComponent(playerId)}&limit=${limit}`)
 
+export function resolveAssetUrl(url) {
+  const raw = String(url || '').trim()
+  if (!raw) return ''
+  if (raw.startsWith('/')) return `${API_ROOT}${raw}`
+  return raw
+}
+
+export async function uploadHeroBannerImage(file, deviceType = 'desktop') {
+  const form = new FormData()
+  form.append('deviceType', deviceType)
+  form.append('file', file)
+  const headers = {}
+  const auth = getAdmin()?.token
+  if (auth) headers.Authorization = `Bearer ${auth}`
+  const res = await fetch(`${API_ROOT}/api/admin/hero-banners/upload`, {
+    method: 'POST',
+    headers,
+    body: form,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || data.success === false) {
+    throw new Error(data.message || `Upload failed (${res.status})`)
+  }
+  return data
+}
+
 export const listHeroBanners = () => api('/admin/hero-banners')
 export const addHeroBanner = (payload) =>
   api('/admin/hero-banners', { method: 'POST', body: payload })

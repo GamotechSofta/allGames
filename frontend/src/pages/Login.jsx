@@ -30,17 +30,25 @@ export default function Login() {
   return (
     <div className="auth-shell">
       <form onSubmit={onSubmit} className="auth-panel space-y-5">
-        <div className="flex items-center gap-3">
-          <img src={siteLogo} alt="123Games" className="site-logo" />
-          <div>
-            <p className="font-display text-[0.7rem] font-bold tracking-[0.35em] text-[var(--muted)]">
-              123GAMES
-            </p>
-            <h1 className="font-display mt-1 text-2xl font-bold tracking-wide">Player Login</h1>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img src={siteLogo} alt="123Games" className="site-logo" />
+            <div>
+              <p className="font-display text-[0.68rem] font-bold tracking-[0.28em] text-amber-400">
+                123GAMES ARENA
+              </p>
+              <h1 className="font-display mt-0.5 text-2xl font-bold tracking-wide text-white">
+                Player Login
+              </h1>
+            </div>
           </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[0.62rem] font-bold tracking-wider text-emerald-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            LIVE
+          </span>
         </div>
-        <p className="text-sm font-semibold text-[var(--muted)]">
-          Enter the arena with your phone and password
+        <p className="text-sm font-medium text-[var(--muted)]">
+          Sign in with your phone and password to enter the tables
         </p>
 
         {error ? (
@@ -78,9 +86,15 @@ export default function Login() {
           />
         </label>
 
-        <button type="submit" disabled={busy} className="btn-game btn-play w-full py-3 text-sm">
+        <button type="submit" disabled={busy} className="btn-game btn-play w-full py-3.5 text-sm">
           {busy ? 'Signing in…' : 'Enter Lobby'}
         </button>
+
+        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-center text-[0.65rem] font-semibold text-[var(--muted)]">
+          <span>Instant Payouts</span>
+          <span>256-Bit SSL</span>
+          <span>24/7 Live Tables</span>
+        </div>
 
         <p className="text-center text-sm font-semibold text-[var(--muted)] hidden">
           New here?{' '}

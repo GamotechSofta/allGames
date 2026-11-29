@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { resolveAssetUrl } from '../api'
 import './HeroSection.css'
+import fallbackDesktopBanner from '../assets/royal-ludo-tournament-banner.webp'
+import fallbackMobileBanner from '../assets/royal-ludo-tournament-banner-mobile.webp'
 
 function IconChevronLeft() {
   return (
@@ -14,13 +17,6 @@ function IconChevronRight() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <polyline points="9 18 15 12 9 6" />
     </svg>
-  )
-}
-
-function prefersReducedMotion() {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
   )
 }
 
@@ -43,333 +39,79 @@ function useIsMobileViewport() {
   return isMobile
 }
 
-export default function HeroSection({ banners = [], loading = false }) {
+function IconPlayTriangle() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <polygon points="6 4 20 12 6 20 6 4" />
+    </svg>
+  )
+}
+
+export default function HeroSection({ banners = [], loading = false, onPlayFeatured }) {
   const isMobile = useIsMobileViewport()
   const currentDevice = isMobile ? 'mobile' : 'desktop'
+  const trackRef = useRef(null)
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
 
   const slides = useMemo(() => {
-    if (!Array.isArray(banners)) return []
-    return banners.filter((banner) => {
-      if (!banner) return false
+    const list = Array.isArray(banners) ? banners.filter(Boolean) : []
+    const deviceMatched = list.filter((banner) => {
       const deviceType = banner.deviceType === 'mobile' ? 'mobile' : 'desktop'
       return deviceType === currentDevice
     })
+    const active = deviceMatched.length ? deviceMatched : list
+    if (active.length) return active
+    return [
+      {
+        _id: 'default-royal-ludo',
+        title: 'Royal Ludo Tournament',
+        image: fallbackDesktopBanner,
+        mobileImage: fallbackMobileBanner,
+        isLocalFallback: true,
+      },
+    ]
   }, [banners, currentDevice])
+
   const slideCount = slides.length
-  const canLoop = slideCount >= 3
 
-  const trackRef = useRef(null)
-  const [index, setIndex] = useState(0)
-  const [announcement, setAnnouncement] = useState('')
-  const [paused, setPaused] = useState(false)
-
-  const settledIndexRef = useRef(0)
-  const pendingTargetRef = useRef(null)
-  const requestStartScrollRef = useRef(null)
-  const scrollIdRef = useRef(0)
-  const hasInteractedRef = useRef(false)
-  const heldDirectionRef = useRef(0)
-  const inDomOrderTripRef = useRef(false)
-
-  const getVisualOrder = useCallback((track) => {
-    return Array.from(track.children)
-      .map((el, domIndex) => ({ el, domIndex, offset: el.offsetLeft }))
-      .sort((a, b) => a.offset - b.offset)
-  }, [])
-
-  const getNearestDomIndex = useCallback((track) => {
-    const center = track.scrollLeft + track.clientWidth / 2
-    let bestIndex = 0
-    let bestDist = Infinity
-    const children = track.children
-    for (let i = 0; i < children.length; i += 1) {
-      const el = children[i]
-      const slideCenter = el.offsetLeft + el.offsetWidth / 2
-      const dist = Math.abs(slideCenter - center)
-      if (dist < bestDist) {
-        bestDist = dist
-        bestIndex = i
-      }
-    }
-    return bestIndex
-  }, [])
-
-  const syncParking = useCallback(
-    (currentDomIndex, { lockOverflow = true, clearParking = false } = {}) => {
+  const goTo = useCallback(
+    (nextIndex) => {
       const track = trackRef.current
-      if (!track || !canLoop) return
-      const anchorEl = track.children[currentDomIndex]
-      if (!anchorEl) return
-
-      const nextValue = clearParking ? '' : String(currentDomIndex)
-      const prevValue = track.style.getPropertyValue('--current').trim()
-      if (prevValue === nextValue) return
-
-      const before = anchorEl.offsetLeft
-      const prevSnap = track.style.scrollSnapType
-      const prevBehavior = track.style.scrollBehavior
-
-      track.style.scrollSnapType = 'none'
-      track.style.scrollBehavior = 'auto'
-      if (lockOverflow) {
-        track.style.overflowX = 'hidden'
-      }
-
-      if (clearParking) {
-        track.style.removeProperty('--current')
-      } else {
-        track.style.setProperty('--current', nextValue)
-      }
-
-      const after = anchorEl.offsetLeft
-      if (after !== before) {
-        track.scrollLeft += after - before
-      }
-
-      track.style.scrollSnapType = prevSnap
-      track.style.scrollBehavior = prevBehavior
-
-      if (lockOverflow) {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            if (trackRef.current) {
-              trackRef.current.style.overflowX = ''
-            }
-          })
-        })
-      }
-    },
-    [canLoop],
-  )
-
-  const scrollToDomIndex = useCallback(
-    (targetDomIndex, { instant = false } = {}) => {
-      const track = trackRef.current
-      if (!track) return
-      const targetEl = track.children[targetDomIndex]
+      if (!track || slideCount <= 1) return
+      const wrapped = (nextIndex + slideCount) % slideCount
+      const targetEl = track.children[wrapped]
       if (!targetEl) return
-
-      const targetLeft =
-        targetEl.offsetLeft - (track.clientWidth - targetEl.offsetWidth) / 2
-      const useInstant = instant || prefersReducedMotion()
-
-      scrollIdRef.current += 1
-      pendingTargetRef.current = targetDomIndex
-      requestStartScrollRef.current = Math.round(track.scrollLeft)
-      setIndex(targetDomIndex)
-
+      setIndex(wrapped)
       track.scrollTo({
-        left: Math.max(0, targetLeft),
-        behavior: useInstant ? 'auto' : 'smooth',
+        left: targetEl.offsetLeft,
+        behavior: 'smooth',
       })
-
-      if (useInstant) {
-        pendingTargetRef.current = null
-        requestStartScrollRef.current = null
-        settledIndexRef.current = targetDomIndex
-        inDomOrderTripRef.current = false
-        syncParking(targetDomIndex, { lockOverflow: false })
-      }
     },
-    [syncParking],
+    [slideCount],
   )
 
-  const stepBy = useCallback(
-    (delta, { userInitiated = true } = {}) => {
-      const track = trackRef.current
-      if (!track || slideCount <= 1) return
-
-      if (userInitiated) {
-        hasInteractedRef.current = true
-      }
-
-      if (inDomOrderTripRef.current) {
-        heldDirectionRef.current = delta
-        return
-      }
-
-      const baseDomIndex =
-        pendingTargetRef.current !== null
-          ? pendingTargetRef.current
-          : getNearestDomIndex(track)
-
-      if (canLoop) {
-        const visual = getVisualOrder(track)
-        const visualPos = visual.findIndex((item) => item.domIndex === baseDomIndex)
-        if (visualPos === -1) return
-        const nextVisualPos = visualPos + delta
-        if (nextVisualPos < 0 || nextVisualPos >= visual.length) return
-        const target = visual[nextVisualPos]
-        scrollToDomIndex(target.domIndex)
-      } else {
-        const nextDomIndex = (baseDomIndex + delta + slideCount) % slideCount
-        scrollToDomIndex(nextDomIndex)
-      }
-    },
-    [canLoop, getNearestDomIndex, getVisualOrder, scrollToDomIndex, slideCount],
-  )
-
-  const goToMarker = useCallback(
-    (targetDomIndex) => {
-      const track = trackRef.current
-      if (!track || slideCount <= 1) return
-      hasInteractedRef.current = true
-
-      const currentDomIndex =
-        pendingTargetRef.current !== null
-          ? pendingTargetRef.current
-          : getNearestDomIndex(track)
-
-      if (targetDomIndex === currentDomIndex) return
-
-      if (canLoop) {
-        inDomOrderTripRef.current = true
-        syncParking(currentDomIndex, { lockOverflow: false, clearParking: true })
-      }
-      scrollToDomIndex(targetDomIndex)
-    },
-    [canLoop, getNearestDomIndex, scrollToDomIndex, slideCount, syncParking],
-  )
-
-  // Initial layout, sibling-count() fallback, and initial parking
   useEffect(() => {
-    const track = trackRef.current
     setIndex(0)
-    settledIndexRef.current = 0
-    pendingTargetRef.current = null
-    requestStartScrollRef.current = null
-    hasInteractedRef.current = false
-    inDomOrderTripRef.current = false
-    heldDirectionRef.current = 0
-    setAnnouncement('')
-
-    if (!track || slideCount <= 1) return
-
-    if (
-      typeof CSS !== 'undefined' &&
-      typeof CSS.supports === 'function' &&
-      !CSS.supports('order: sibling-count()')
-    ) {
-      track.style.setProperty('--children-count', String(slideCount))
-    } else {
-      track.style.removeProperty('--children-count')
+    if (trackRef.current) {
+      trackRef.current.scrollLeft = 0
     }
+  }, [slideCount, currentDevice])
 
-    if (canLoop) {
-      track.style.removeProperty('--current')
-      track.scrollLeft = 0
-      syncParking(0, { lockOverflow: false })
-    } else {
-      track.style.removeProperty('--current')
-      track.scrollLeft = 0
-    }
-  }, [slideCount, canLoop, currentDevice, syncParking])
-
-  // Track live scroll + settled scrollend (with debounced fallback)
-  useEffect(() => {
-    const track = trackRef.current
-    if (!track || slideCount <= 1) return undefined
-
-    let rafId = 0
-    let fallbackTimer = 0
-    const supportsScrollEnd = 'onscrollend' in window
-
-    function handleSettled(settledScrollId) {
-      if (settledScrollId !== scrollIdRef.current) return
-      const currentLeft = Math.round(track.scrollLeft)
-      if (
-        pendingTargetRef.current !== null &&
-        requestStartScrollRef.current !== null &&
-        currentLeft === requestStartScrollRef.current &&
-        getNearestDomIndex(track) !== pendingTargetRef.current
-      ) {
-        return
-      }
-
-      const nearest = getNearestDomIndex(track)
-      pendingTargetRef.current = null
-      requestStartScrollRef.current = null
-
-      const replayDelta = heldDirectionRef.current
-      heldDirectionRef.current = 0
-      inDomOrderTripRef.current = false
-
-      if (canLoop) {
-        syncParking(nearest, { lockOverflow: replayDelta === 0 })
-      }
-
-      setIndex((prev) => (prev === nearest ? prev : nearest))
-
-      if (nearest !== settledIndexRef.current) {
-        settledIndexRef.current = nearest
-        if (hasInteractedRef.current) {
-          setAnnouncement(`Slide ${nearest + 1} of ${slideCount}`)
-        }
-      }
-
-      if (replayDelta !== 0) {
-        stepBy(replayDelta, { userInitiated: true })
-      }
-    }
-
-    function onScroll() {
-      if (pendingTargetRef.current === null) {
-        hasInteractedRef.current = true
-        if (!rafId) {
-          rafId = requestAnimationFrame(() => {
-            rafId = 0
-            if (pendingTargetRef.current !== null) return
-            const nearest = getNearestDomIndex(track)
-            setIndex((prev) => (prev === nearest ? prev : nearest))
-          })
-        }
-      }
-
-      if (!supportsScrollEnd) {
-        clearTimeout(fallbackTimer)
-        const idAtScroll = scrollIdRef.current
-        fallbackTimer = setTimeout(() => handleSettled(idAtScroll), 140)
-      }
-    }
-
-    function onScrollEnd() {
-      handleSettled(scrollIdRef.current)
-    }
-
-    track.addEventListener('scroll', onScroll, { passive: true })
-    if (supportsScrollEnd) {
-      track.addEventListener('scrollend', onScrollEnd)
-    }
-
-    return () => {
-      track.removeEventListener('scroll', onScroll)
-      if (supportsScrollEnd) {
-        track.removeEventListener('scrollend', onScrollEnd)
-      }
-      if (rafId) cancelAnimationFrame(rafId)
-      clearTimeout(fallbackTimer)
-    }
-  }, [canLoop, getNearestDomIndex, slideCount, stepBy, syncParking])
-
-  // Auto-scroll smoothly every 5 seconds
   useEffect(() => {
     if (slideCount <= 1 || paused) return undefined
     const timer = setTimeout(() => {
-      stepBy(1, { userInitiated: false })
+      goTo(index + 1)
     }, 5000)
     return () => clearTimeout(timer)
-  }, [slideCount, index, paused, stepBy])
+  }, [slideCount, index, paused, goTo])
 
-  if (loading) {
+  if (loading && (!Array.isArray(banners) || banners.length === 0)) {
     return (
       <section className="hero-section" aria-busy="true" aria-label="Loading promotions">
         <div className="hero-slide hero-slide-skeleton" />
       </section>
     )
-  }
-
-  if (!slideCount) {
-    return null
   }
 
   return (
@@ -387,7 +129,7 @@ export default function HeroSection({ banners = [], loading = false }) {
             type="button"
             className="hero-nav hero-nav-prev"
             aria-label="Previous banner"
-            onClick={() => stepBy(-1)}
+            onClick={() => goTo(index - 1)}
           >
             <IconChevronLeft />
           </button>
@@ -395,25 +137,20 @@ export default function HeroSection({ banners = [], loading = false }) {
             type="button"
             className="hero-nav hero-nav-next"
             aria-label="Next banner"
-            onClick={() => stepBy(1)}
+            onClick={() => goTo(index + 1)}
           >
             <IconChevronRight />
           </button>
         </div>
       ) : null}
 
-      <div
-        ref={trackRef}
-        className={`hero-track ${canLoop ? 'is-loopable' : ''}`}
-        tabIndex={slideCount > 1 ? 0 : undefined}
-        role="group"
-        aria-label="Banner slides"
-      >
+      <div ref={trackRef} className="hero-track" role="group" aria-label="Banner slides">
         {slides.map((slide, i) => {
-          const imageUrl =
+          const rawUrl =
             currentDevice === 'mobile'
               ? slide.mobileImage || slide.image || ''
               : slide.image || slide.mobileImage || ''
+          const imageUrl = slide.isLocalFallback ? rawUrl : resolveAssetUrl(rawUrl)
           const altText = slide.title || `Promotional banner ${i + 1}`
 
           const mediaContent = imageUrl ? (
@@ -423,6 +160,7 @@ export default function HeroSection({ banners = [], loading = false }) {
               className="hero-image"
               fetchPriority={i === 0 ? 'high' : 'low'}
               loading={i === 0 ? undefined : 'lazy'}
+              decoding="async"
             />
           ) : (
             <div className="hero-image hero-image-fallback" role="img" aria-label={altText} />
@@ -450,15 +188,36 @@ export default function HeroSection({ banners = [], loading = false }) {
                 ) : (
                   mediaContent
                 )}
+                <div className="hero-bottom-fade" aria-hidden="true" />
+                {slide.ctaUrl || typeof onPlayFeatured === 'function' ? (
+                  <div className="hero-trophy-cta">
+                    {slide.ctaUrl ? (
+                      <a
+                        href={slide.ctaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hero-play-btn"
+                      >
+                        <IconPlayTriangle />
+                        <span>Play Now</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        className="hero-play-btn"
+                        onClick={() => onPlayFeatured(slide)}
+                      >
+                        <IconPlayTriangle />
+                        <span>Play Now</span>
+                      </button>
+                    )}
+                  </div>
+                ) : null}
               </div>
             </article>
           )
         })}
       </div>
-
-      <p className="hero-sr-only" role="status" aria-live="polite">
-        {announcement}
-      </p>
 
       {slideCount > 1 ? (
         <nav className="hero-dots" aria-label="Choose a banner">
@@ -469,7 +228,7 @@ export default function HeroSection({ banners = [], loading = false }) {
               aria-current={i === index ? 'true' : undefined}
               aria-label={`Show banner ${i + 1} of ${slideCount}`}
               className={`hero-dot ${i === index ? 'is-active' : ''}`}
-              onClick={() => goToMarker(i)}
+              onClick={() => goTo(i)}
             />
           ))}
         </nav>

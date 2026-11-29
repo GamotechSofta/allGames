@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import multer from 'multer'
 import { adminRequired, adminLogin } from '../middleware/adminAuth.js'
 import {
   addPlayer,
@@ -17,7 +18,20 @@ import {
   listHeroBanners,
   toggleHeroBanner,
   updateHeroBanner,
+  uploadHeroBannerImage,
 } from '../controllers/heroBanner.controller.js'
+
+const uploadBanner = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype && file.mimetype.startsWith('image/')) {
+      cb(null, true)
+    } else {
+      cb(new Error('Only image files are allowed'))
+    }
+  },
+})
 
 const router = Router()
 
@@ -37,6 +51,7 @@ router.get('/player/history', adminRequired, adminPlayerHistory)
 router.get('/player/list', adminRequired, listPlayers)
 
 router.get('/hero-banners', adminRequired, listHeroBanners)
+router.post('/hero-banners/upload', adminRequired, uploadBanner.single('file'), uploadHeroBannerImage)
 router.post('/hero-banners', adminRequired, addHeroBanner)
 router.put('/hero-banners/:id', adminRequired, updateHeroBanner)
 router.put('/hero-banners/:id/toggle', adminRequired, toggleHeroBanner)

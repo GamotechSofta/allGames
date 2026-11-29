@@ -1,5 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './GamesGrid.css'
+
+const FAV_KEY = 'allgames_favs'
+
+function loadFavs() {
+  try {
+    const raw = localStorage.getItem(FAV_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 function inferFallbackCategory(game) {
   const haystack = `${game?.id || ''} ${game?.code || ''} ${game?.name || ''}`.toLowerCase()
@@ -37,8 +49,116 @@ function getGameCategories(game) {
   return [inferFallbackCategory(game)]
 }
 
+function gameKey(game) {
+  return String(game?.id || game?.slug || game?.code || game?.name || '')
+}
+
+function IconSearch() {
+  return (
+    <svg className="games-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7.5" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  )
+}
+
+function IconClear() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  )
+}
+
+function IconStar({ filled }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+    </svg>
+  )
+}
+
+function IconPlayTriangle() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <polygon points="6 4 20 12 6 20 6 4" />
+    </svg>
+  )
+}
+
+function CategoryIcon({ id }) {
+  const key = String(id || '').toLowerCase()
+  if (key === 'all') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      </svg>
+    )
+  }
+  if (key === '__favs__') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
+    )
+  }
+  if (key.includes('crash')) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" />
+      </svg>
+    )
+  }
+  if (key.includes('poker') || key.includes('rummy') || key.includes('teen')) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="5" y="3" width="14" height="18" rx="2.5" />
+        <path d="M12 9c-1.5 1.5-2.5 2.6-2.5 3.8a2.5 2.5 0 0 0 5 0C14.5 11.6 13.5 10.5 12 9Z" />
+      </svg>
+    )
+  }
+  if (key.includes('board')) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
+        <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
+        <circle cx="12" cy="12" r="1" fill="currentColor" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  )
+}
+
 export default function GamesGrid({ games = [], loading = false, error = '', onRetry, onPlay }) {
   const [activeCategory, setActiveCategory] = useState('all')
+  const [query, setQuery] = useState('')
+  const [favs, setFavs] = useState(loadFavs)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FAV_KEY, JSON.stringify(favs))
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [favs])
+
+  function toggleFav(e, key) {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!key) return
+    setFavs((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key],
+    )
+  }
 
   const items = useMemo(
     () =>
@@ -46,6 +166,7 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
         const cats = getGameCategories(game)
         return {
           ...game,
+          _key: gameKey(game),
           _categoryKeys: cats.map((c) => c.toLowerCase()),
           _categoryLabels: cats,
         }
@@ -64,26 +185,23 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
         const existing = map.get(key)
         if (existing) {
           existing.count += 1
-          if (!existing.thumbnail && game.thumbnail) {
-            existing.thumbnail = game.thumbnail
-          }
         } else {
           map.set(key, {
             id: key,
             label,
             count: 1,
-            thumbnail: game.thumbnail || '',
           })
         }
       }
     }
     if (!map.size) return []
-    const firstThumb = items.find((g) => g.thumbnail)?.thumbnail || ''
+    const favCount = items.filter((g) => favs.includes(g._key)).length
     return [
-      { id: 'all', label: 'All Games', count: items.length, thumbnail: firstThumb },
+      { id: 'all', label: 'All Games', count: items.length },
+      ...(favCount > 0 ? [{ id: '__favs__', label: 'Favorites', count: favCount }] : []),
       ...map.values(),
     ]
-  }, [items])
+  }, [items, favs])
 
   const selectedCategory = useMemo(() => {
     if (activeCategory === 'all') return 'all'
@@ -91,29 +209,68 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
   }, [activeCategory, categories])
 
   const filteredItems = useMemo(() => {
-    if (selectedCategory === 'all') return items
-    return items.filter((game) => game._categoryKeys.includes(selectedCategory))
-  }, [items, selectedCategory])
+    const q = query.trim().toLowerCase()
+    return items.filter((game) => {
+      if (selectedCategory === '__favs__' && !favs.includes(game._key)) {
+        return false
+      }
+      if (
+        selectedCategory !== 'all' &&
+        selectedCategory !== '__favs__' &&
+        !game._categoryKeys.includes(selectedCategory)
+      ) {
+        return false
+      }
+      if (!q) return true
+      const hay = `${game.name || ''} ${game.code || ''} ${game._categoryLabels.join(' ')}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }, [items, selectedCategory, query, favs])
 
   return (
     <section className="games-section" aria-label="Games">
       {!loading && !error && categories.length > 0 ? (
-        <div className="games-category-bar" role="tablist" aria-label="Game categories">
-          {categories.map((cat) => {
-            const isActive = selectedCategory === cat.id
-            return (
+        <div className="games-toolbar">
+          <div className="games-category-bar" role="tablist" aria-label="Game categories">
+            {categories.map((cat) => {
+              const isActive = selectedCategory === cat.id
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`games-cat-pill ${isActive ? 'is-active' : ''}`}
+                  onClick={() => setActiveCategory(cat.id)}
+                >
+                  <CategoryIcon id={cat.id} />
+                  <span>{cat.label}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="games-search-wrap">
+            <IconSearch />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search games…"
+              aria-label="Search games"
+              className="games-search-input"
+            />
+            {query ? (
               <button
-                key={cat.id}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`games-cat-pill ${isActive ? 'is-active' : ''}`}
-                onClick={() => setActiveCategory(cat.id)}
+                className="games-search-clear"
+                aria-label="Clear search"
+                onClick={() => setQuery('')}
               >
-                {cat.label}
+                <IconClear />
               </button>
-            )
-          })}
+            ) : null}
+          </div>
         </div>
       ) : null}
 
@@ -128,7 +285,7 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
         </div>
       ) : loading ? (
         <div className="games-grid" aria-busy="true" aria-label="Loading games">
-          {Array.from({ length: 4 }).map((_, i) => (
+          {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="games-card games-card-skeleton">
               <div className="games-thumb-wrap games-skeleton-block" />
             </div>
@@ -136,7 +293,16 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
         </div>
       ) : !filteredItems.length ? (
         <div className="games-state-box">
-          <p>No games are currently enabled.</p>
+          <p>{query ? `No games matching "${query}".` : 'No games are currently enabled.'}</p>
+          {query ? (
+            <button
+              type="button"
+              className="btn-game btn-purple games-retry-btn"
+              onClick={() => setQuery('')}
+            >
+              Clear Search
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="games-grid">
@@ -145,31 +311,61 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
             const targetUrl = !isMaintenance ? game.launchUrl || game.demoUrl : ''
             const canLaunch =
               !isMaintenance && Boolean(game.id || game.code || targetUrl)
-            const thumb = (
-              <div className="games-thumb-wrap">
-                {game.thumbnail ? (
-                  <img
-                    src={game.thumbnail}
-                    alt={game.name}
-                    className="games-thumb"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="games-thumb-fallback">
-                    <span className="games-thumb-fallback-name">{game.name || 'Game'}</span>
-                  </div>
-                )}
-                {isMaintenance ? (
-                  <span className="games-status-badge is-maintenance">Maintenance</span>
-                ) : null}
-              </div>
+            const isFav = favs.includes(game._key)
+            const primaryCat = game._categoryLabels[0] || 'Casino'
+
+            const cardBody = (
+              <>
+                <div className="games-thumb-wrap">
+                  {game.thumbnail ? (
+                    <img
+                      src={game.thumbnail}
+                      alt={game.name}
+                      className="games-thumb"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="games-thumb-fallback">
+                      <span className="games-thumb-fallback-name">{game.name || 'Game'}</span>
+                    </div>
+                  )}
+
+                  {!isMaintenance ? (
+                    <div className="games-hover-overlay" aria-hidden="true">
+                      <span className="games-play-pill">
+                        <IconPlayTriangle />
+                        <span>Play Now</span>
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {isMaintenance ? (
+                    <span className="games-status-badge is-maintenance">Maintenance</span>
+                  ) : null}
+                </div>
+
+                <div className="games-card-footer">
+                  <p className="games-card-title">{game.name || game.code || 'Game'}</p>
+                  <span className="games-card-cat">{primaryCat}</span>
+                </div>
+              </>
             )
 
             return (
               <article
-                key={game.id || game.slug || game.code}
+                key={game._key}
                 className={`games-card ${isMaintenance ? 'is-disabled' : ''}`}
               >
+                <button
+                  type="button"
+                  className={`game-card-fav-btn ${isFav ? 'is-fav' : ''}`}
+                  aria-label={isFav ? `Remove ${game.name} from favorites` : `Add ${game.name} to favorites`}
+                  title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                  onClick={(e) => toggleFav(e, game._key)}
+                >
+                  <IconStar filled={isFav} />
+                </button>
+
                 {canLaunch && typeof onPlay === 'function' ? (
                   <button
                     type="button"
@@ -178,7 +374,7 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
                     title={game.name}
                     onClick={() => onPlay(game)}
                   >
-                    {thumb}
+                    {cardBody}
                   </button>
                 ) : targetUrl ? (
                   <a
@@ -189,11 +385,11 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
                     aria-label={`Play ${game.name}`}
                     title={game.name}
                   >
-                    {thumb}
+                    {cardBody}
                   </a>
                 ) : (
                   <div className="games-card-link" aria-disabled="true" title={game.name}>
-                    {thumb}
+                    {cardBody}
                   </div>
                 )}
               </article>
