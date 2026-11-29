@@ -430,20 +430,34 @@ export default function Home() {
   const recommendedGames = useMemo(() => {
     const active = (Array.isArray(games) ? games : []).filter((g) => g && !g.maintenanceMode)
     if (active.length <= 1) return active
-    // Interleave from the end and middle so Recommended Games has a distinct sequence from All Games
-    const reversed = [...active].reverse()
+
+    const matchers = [
+      /21\s*card\s*rummy|21\s*rummy|rummy\s*21|21card/i,
+      /point[s]?\s*rummy|rummy\s*point/i,
+      /omaha/i,
+      /temple\s*drop|templedrop/i,
+      /texas|hold\s*'?em|holdem/i,
+      /5\s*card[s]?|five\s*card[s]?|fivecard/i,
+      /pineapple/i,
+      /zandu|jhandu/i,
+    ]
+
     const picked = []
-    let left = 0
-    let right = reversed.length - 1
-    while (left <= right && picked.length < 12) {
-      picked.push(reversed[left])
-      if (left !== right && picked.length < 12) {
-        picked.push(reversed[right])
+    const usedIds = new Set()
+    for (const pattern of matchers) {
+      const match = active.find((g) => {
+        const key = String(g.id || g.code || g.slug || g.name || '')
+        if (usedIds.has(key)) return false
+        const haystack = `${g.name || ''} ${g.code || ''} ${g.id || ''} ${g.slug || ''}`
+        return pattern.test(haystack)
+      })
+      if (match) {
+        usedIds.add(String(match.id || match.code || match.slug || match.name || ''))
+        picked.push(match)
       }
-      left += 1
-      right -= 1
     }
-    return picked
+
+    return picked.length > 0 ? picked : active.slice(0, 8)
   }, [games])
 
   const ludoGame = useMemo(() => {

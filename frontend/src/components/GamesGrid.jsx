@@ -139,6 +139,13 @@ function CategoryIcon({ id }) {
   )
 }
 
+function getCategoryLayout(id, idx) {
+  const key = String(id || '').toLowerCase()
+  if (key.includes('crash') || key.includes('board')) return 'layout-wide'
+  if (key.includes('poker') || key.includes('rummy')) return idx % 2 === 0 ? 'layout-strip' : 'layout-wide'
+  return 'layout-compact'
+}
+
 export default function GamesGrid({
   games = [],
   loading = false,
@@ -239,6 +246,19 @@ export default function GamesGrid({
     })
   }, [items, selectedCategory, query, favs])
 
+  const groupedSections = useMemo(() => {
+    const map = new Map()
+    for (const game of filteredItems) {
+      const label = game._categoryLabels[0] || 'Other'
+      const key = label.toLowerCase()
+      if (!map.has(key)) {
+        map.set(key, { id: key, label, items: [] })
+      }
+      map.get(key).items.push(game)
+    }
+    return Array.from(map.values())
+  }, [filteredItems])
+
   return (
     <section className="games-section" aria-label="Games">
       {!loading && !error && categories.length > 0 ? (
@@ -319,71 +339,86 @@ export default function GamesGrid({
           ) : null}
         </div>
       ) : (
-        <div className="games-grid">
-          {filteredItems.map((game) => {
-            const isMaintenance = Boolean(game.maintenanceMode)
-            const targetUrl = !isMaintenance ? game.launchUrl || game.demoUrl : ''
-            const canLaunch =
-              !isMaintenance && Boolean(game.id || game.code || targetUrl)
-            const thumbUrl = resolveAssetUrl(game.thumbnail)
-            const cardBody = (
-              <div className="games-thumb-wrap">
-                {thumbUrl ? (
-                  <img
-                    src={thumbUrl}
-                    alt={game.name}
-                    className="games-thumb"
-                    loading="lazy"
-                    onError={(e) => {
-                      if (game.defaultThumbnail && e.currentTarget.src !== game.defaultThumbnail) {
-                        e.currentTarget.src = game.defaultThumbnail
-                      }
-                    }}
-                  />
-                ) : (
-                  <div className="games-thumb-fallback">
-                    <span className="games-thumb-fallback-name">{game.name || 'Game'}</span>
-                  </div>
-                )}
-
-                {isMaintenance ? (
-                  <span className="games-status-badge is-maintenance">Maintenance</span>
-                ) : null}
-              </div>
-            )
-
+        <div className="space-y-7">
+          {groupedSections.map((section, idx) => {
+            const layoutClass = getCategoryLayout(section.id, idx)
             return (
-              <article
-                key={game._key}
-                className={`games-card ${isMaintenance ? 'is-disabled' : ''}`}
-              >
-                {canLaunch && typeof onPlay === 'function' ? (
-                  <button
-                    type="button"
-                    className="games-card-link"
-                    aria-label={`Play ${game.name}`}
-                    title={game.name}
-                    onClick={() => onPlay(game)}
-                  >
-                    {cardBody}
-                  </button>
-                ) : targetUrl ? (
-                  <a
-                    href={targetUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="games-card-link"
-                    aria-label={`Play ${game.name}`}
-                    title={game.name}
-                  >
-                    {cardBody}
-                  </a>
-                ) : (
-                  <div className="games-card-link" aria-disabled="true" title={game.name}>
-                    {cardBody}
-                  </div>
-                )}
-              </article>
+              <section key={section.id} className="cat-section" aria-label={section.label}>
+                <div className="cat-section-head">
+                  <span className="cat-section-accent" aria-hidden="true" />
+                  <h3 className="cat-section-title">{section.label}</h3>
+                  <span className="cat-section-count">{section.items.length}</span>
+                  <span className="cat-section-line" aria-hidden="true" />
+                </div>
+                <div className={`games-grid ${layoutClass}`}>
+                {section.items.map((game) => {
+                  const isMaintenance = Boolean(game.maintenanceMode)
+                  const targetUrl = !isMaintenance ? game.launchUrl || game.demoUrl : ''
+                  const canLaunch =
+                    !isMaintenance && Boolean(game.id || game.code || targetUrl)
+                  const thumbUrl = resolveAssetUrl(game.thumbnail)
+                  const cardBody = (
+                    <div className="games-thumb-wrap">
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={game.name}
+                          className="games-thumb"
+                          loading="lazy"
+                          onError={(e) => {
+                            if (game.defaultThumbnail && e.currentTarget.src !== game.defaultThumbnail) {
+                              e.currentTarget.src = game.defaultThumbnail
+                            }
+                          }}
+                        />
+                      ) : (
+                        <div className="games-thumb-fallback">
+                          <span className="games-thumb-fallback-name">{game.name || 'Game'}</span>
+                        </div>
+                      )}
+
+                      {isMaintenance ? (
+                        <span className="games-status-badge is-maintenance">Maintenance</span>
+                      ) : null}
+                    </div>
+                  )
+
+                  return (
+                    <article
+                      key={game._key}
+                      className={`games-card ${isMaintenance ? 'is-disabled' : ''}`}
+                    >
+                      {canLaunch && typeof onPlay === 'function' ? (
+                        <button
+                          type="button"
+                          className="games-card-link"
+                          aria-label={`Play ${game.name}`}
+                          title={game.name}
+                          onClick={() => onPlay(game)}
+                        >
+                          {cardBody}
+                        </button>
+                      ) : targetUrl ? (
+                        <a
+                          href={targetUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="games-card-link"
+                          aria-label={`Play ${game.name}`}
+                          title={game.name}
+                        >
+                          {cardBody}
+                        </a>
+                      ) : (
+                        <div className="games-card-link" aria-disabled="true" title={game.name}>
+                          {cardBody}
+                        </div>
+                      )}
+                    </article>
+                  )
+                })}
+              </div>
+              </section>
             )
           })}
         </div>
