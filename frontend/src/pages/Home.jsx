@@ -900,6 +900,11 @@ export default function Home() {
                                   alt={game.name}
                                   className="w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-300"
                                   loading="lazy"
+                                  onError={(e) => {
+                                    if (game.defaultThumbnail && e.currentTarget.src !== game.defaultThumbnail) {
+                                      e.currentTarget.src = game.defaultThumbnail
+                                    }
+                                  }}
                                 />
                               ) : (
                                 <div className="w-full h-full grid place-items-center bg-gradient-to-br from-slate-800 to-slate-950 p-2 text-center font-display text-sm font-bold text-white">

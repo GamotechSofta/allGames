@@ -259,7 +259,7 @@
 .hero-trophy-cta {
   position: absolute;
   left: 70.5%;
-  top: 66.5%;
+  top: 69.5%;
   transform: translateX(-50%);
   z-index: 3;
 }
@@ -383,53 +383,56 @@
   color: rgba(255, 255, 255, 0.78);
 }
 
-.hero-controls {
+.hero-bottom-controls {
   position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
+  right: 1.5rem;
+  bottom: 4.5rem;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 14, 22, 0.72);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
-.hero-nav {
-  pointer-events: auto;
-  position: absolute;
-  inset-block-start: 50%;
-  transform: translateY(-50%);
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(11, 14, 20, 0.68);
-  backdrop-filter: blur(8px);
-  color: #fff;
+.hero-ctrl-btn {
   display: grid;
   place-items: center;
+  width: 1.95rem;
+  height: 1.95rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #e2e8f0;
   cursor: pointer;
   touch-action: manipulation;
-  transition: all 0.18s ease;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
-.hero-nav svg {
-  inline-size: 1rem;
-  block-size: 1rem;
+.hero-ctrl-btn svg {
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
-.hero-nav:hover {
-  background: rgba(0, 0, 0, 0.78);
-  border-color: rgba(251, 191, 36, 0.55);
+.hero-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
-.hero-nav:focus-visible {
+.hero-ctrl-btn.is-paused {
+  background: rgba(251, 191, 36, 0.18);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.hero-ctrl-btn:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
-}
-
-.hero-nav-prev {
-  inset-inline-start: 0.65rem;
-}
-
-.hero-nav-next {
-  inset-inline-end: 0.65rem;
 }
 
 .hero-dots {
@@ -512,7 +515,20 @@
     padding: 1rem 1rem 1.5rem;
   }
 
-  .hero-nav {
-    display: none;
+  .hero-bottom-controls {
+    right: 0.75rem;
+    bottom: 3.1rem;
+    padding: 0.22rem;
+    gap: 0.2rem;
+  }
+
+  .hero-ctrl-btn {
+    width: 1.65rem;
+    height: 1.65rem;
+  }
+
+  .hero-ctrl-btn svg {
+    width: 0.78rem;
+    height: 0.78rem;
   }
 }

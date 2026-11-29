@@ -334,6 +334,11 @@ export default function GamesGrid({
                     alt={game.name}
                     className="games-thumb"
                     loading="lazy"
+                    onError={(e) => {
+                      if (game.defaultThumbnail && e.currentTarget.src !== game.defaultThumbnail) {
+                        e.currentTarget.src = game.defaultThumbnail
+                      }
+                    }}
                   />
                 ) : (
                   <div className="games-thumb-fallback">

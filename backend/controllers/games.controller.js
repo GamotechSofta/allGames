@@ -1,7 +1,13 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import axios from 'axios'
 import crypto from 'crypto'
 import { findPlayerById } from '../store.js'
 import { GameBanner } from '../models/gameBanner.model.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const BACKEND_ROOT = path.resolve(__dirname, '..')
 
 const DEFAULT_OPERATIONS_BASE = 'https://operations.dpbossking.com'
 
@@ -189,9 +195,16 @@ export async function listGames(_req, res) {
           : []
 
     const overrides = await GameBanner.find({}).lean().catch(() => [])
-    const overrideMap = new Map(
-      overrides.map((o) => [String(o.gameId || '').toUpperCase(), o.thumbnail]),
-    )
+    const overrideMap = new Map()
+    for (const o of overrides) {
+      const thumb = String(o.thumbnail || '').trim()
+      if (!thumb) continue
+      if (thumb.startsWith('/uploads/')) {
+        const localFile = path.join(BACKEND_ROOT, thumb.replace(/^\/+/, ''))
+        if (!fs.existsSync(localFile)) continue
+      }
+      overrideMap.set(String(o.gameId || '').toUpperCase(), thumb)
+    }
 
     const games = list
       .map(normalizeGame)

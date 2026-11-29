@@ -20,6 +20,23 @@ function IconChevronRight() {
   )
 }
 
+function IconPause() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
+    </svg>
+  )
+}
+
+function IconPlaySmall() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <polygon points="7 5 19 12 7 19 7 5" />
+    </svg>
+  )
+}
+
 const MOBILE_QUERY = '(max-width: 768px)'
 
 function useIsMobileViewport() {
@@ -122,7 +139,9 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
   const isMobile = useIsMobileViewport()
   const currentDevice = isMobile ? 'mobile' : 'desktop'
   const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const [pointerPaused, setPointerPaused] = useState(false)
+  const [manualPaused, setManualPaused] = useState(false)
+  const isPaused = pointerPaused || manualPaused
 
   const slides = useMemo(() => {
     const list = Array.isArray(banners) ? banners.filter(Boolean) : []
@@ -153,12 +172,12 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
   }, [slideCount])
 
   useEffect(() => {
-    if (slideCount <= 1 || paused) return undefined
+    if (slideCount <= 1 || isPaused) return undefined
     const timer = setTimeout(() => {
       goTo(index + 1)
     }, 5000)
     return () => clearTimeout(timer)
-  }, [slideCount, index, paused, goTo])
+  }, [slideCount, index, isPaused, goTo])
 
   if (loading && (!Array.isArray(banners) || banners.length === 0)) {
     return (
@@ -173,24 +192,35 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
       className="hero-section"
       aria-roledescription="carousel"
       aria-label="Promotions"
-      onPointerDown={() => setPaused(true)}
-      onPointerUp={() => setPaused(false)}
-      onPointerCancel={() => setPaused(false)}
+      onPointerDown={() => setPointerPaused(true)}
+      onPointerUp={() => setPointerPaused(false)}
+      onPointerCancel={() => setPointerPaused(false)}
     >
       {slideCount > 1 ? (
-        <div className="hero-controls">
+        <div className="hero-bottom-controls" role="group" aria-label="Banner controls">
           <button
             type="button"
-            className="hero-nav hero-nav-prev"
+            className="hero-ctrl-btn"
             aria-label="Previous banner"
+            title="Previous banner"
             onClick={() => goTo(index - 1)}
           >
             <IconChevronLeft />
           </button>
           <button
             type="button"
-            className="hero-nav hero-nav-next"
+            className={`hero-ctrl-btn ${manualPaused ? 'is-paused' : ''}`}
+            aria-label={manualPaused ? 'Resume slideshow' : 'Pause slideshow'}
+            title={manualPaused ? 'Resume slideshow' : 'Pause slideshow'}
+            onClick={() => setManualPaused((v) => !v)}
+          >
+            {manualPaused ? <IconPlaySmall /> : <IconPause />}
+          </button>
+          <button
+            type="button"
+            className="hero-ctrl-btn"
             aria-label="Next banner"
+            title="Next banner"
             onClick={() => goTo(index + 1)}
           >
             <IconChevronRight />
@@ -254,6 +284,15 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
                   >
                     {mediaContent}
                   </a>
+                ) : !isFirstBanner && typeof onPlayFeatured === 'function' ? (
+                  <button
+                    type="button"
+                    className="hero-link border-0 bg-transparent p-0 cursor-pointer"
+                    aria-label={`Play ${slide.gameName || altText}`}
+                    onClick={() => onPlayFeatured(slide)}
+                  >
+                    {mediaContent}
+                  </button>
                 ) : (
                   mediaContent
                 )}
@@ -265,7 +304,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
                   </div>
                 ) : null}
                 <div className="hero-bottom-fade" aria-hidden="true" />
-                {slide.ctaUrl || typeof onPlayFeatured === 'function' ? (
+                {isFirstBanner && (slide.ctaUrl || typeof onPlayFeatured === 'function') ? (
                   <div className="hero-trophy-cta">
                     {slide.ctaUrl ? (
                       <a
@@ -292,21 +331,6 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
           )
         })}
       </div>
-
-      {slideCount > 1 ? (
-        <nav className="hero-dots" aria-label="Choose a banner">
-          {slides.map((slide, i) => (
-            <button
-              key={slide._id || slide.id || i}
-              type="button"
-              aria-current={i === index ? 'true' : undefined}
-              aria-label={`Show banner ${i + 1} of ${slideCount}`}
-              className={`hero-dot ${i === index ? 'is-active' : ''}`}
-              onClick={() => goTo(i)}
-            />
-          ))}
-        </nav>
-      ) : null}
     </section>
   )
 }
