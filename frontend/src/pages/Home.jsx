@@ -171,9 +171,9 @@ function IconMenu() {
   )
 }
 
-function IconSearch() {
+function IconSearch({ className = '' }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5" />
     </svg>
@@ -999,7 +999,7 @@ export default function Home() {
             ) : null}
 
             {showGamesPage ? (
-              <div className="space-y-6 pt-2">
+              <div className="space-y-6 pt-2 md:pt-14">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display text-2xl font-bold tracking-wide text-white m-0">
@@ -1010,7 +1010,7 @@ export default function Home() {
                     </p>
                   </div>
                   <div className="games-search-wrap" style={{ marginBottom: 0 }}>
-                    <IconSearch />
+                    <IconSearch className="games-search-icon" />
                     <input
                       type="search"
                       value={allGamesQuery}

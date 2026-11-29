@@ -1463,6 +1463,7 @@ body {
 
   .dash-content {
     grid-column: 1;
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
   }
 
   .mobile-topbar {

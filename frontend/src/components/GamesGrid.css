@@ -404,8 +404,8 @@ button.games-card-link:focus-visible {
   }
 
   .games-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.45rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
   }
 
   .games-card-footer {
