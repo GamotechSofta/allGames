@@ -593,15 +593,15 @@ export default function Home() {
         </button>
 
         <div className="dash-brand">
-          <Link
-            to="/"
-            aria-label="123Games Home"
-            title="123Games Lobby"
+          <button
+            type="button"
+            aria-label="Open All Games"
+            title="All Games"
             onClick={() => {
-              selectTab('lobby')
+              selectTab('games')
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
-            className="inline-flex items-center gap-2.5"
+            className="inline-flex items-center gap-2.5 bg-transparent border-0 p-0 cursor-pointer"
           >
             {sidebarExpanded || menuOpen ? (
               <span className="font-display text-sm font-extrabold tracking-widest text-white">
@@ -609,7 +609,7 @@ export default function Home() {
               </span>
             ) : null}
             <span className="rail-logo-badge">PLAY</span>
-          </Link>
+          </button>
 
           <button
             type="button"
@@ -625,12 +625,12 @@ export default function Home() {
         <nav className="nav-list" aria-label="Main">
           <button
             type="button"
-            title="For You"
+            title="Home"
             className={`nav-item ${tab === 'lobby' ? 'is-active' : ''}`}
             onClick={() => selectTab('lobby')}
           >
             <IconGem />
-            <span className="nav-item-label">For You</span>
+            <span className="nav-item-label">Home</span>
           </button>
 
           <button
