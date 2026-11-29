@@ -19,6 +19,8 @@ import {
   toggleHeroBanner,
   updateHeroBanner,
   uploadHeroBannerImage,
+  upsertGameBanner,
+  resetGameBanner,
 } from '../controllers/heroBanner.controller.js'
 
 const uploadBanner = multer({
@@ -56,6 +58,9 @@ router.post('/hero-banners', adminRequired, addHeroBanner)
 router.put('/hero-banners/:id', adminRequired, updateHeroBanner)
 router.put('/hero-banners/:id/toggle', adminRequired, toggleHeroBanner)
 router.delete('/hero-banners/:id', adminRequired, deleteHeroBanner)
+
+router.put('/game-banners/:gameId', adminRequired, uploadBanner.single('file'), upsertGameBanner)
+router.delete('/game-banners/:gameId', adminRequired, resetGameBanner)
 
 export default router
 

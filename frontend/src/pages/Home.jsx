@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
-import { fetchHistory, fetchHeroBanners, fetchGames } from '../api'
+import { fetchHistory, fetchHeroBanners, fetchGames, resolveAssetUrl } from '../api'
 import HeroSection from '../components/HeroSection'
 import GamesGrid from '../components/GamesGrid'
 import siteLogo from '../assets/logo-123games.png'
@@ -206,6 +206,14 @@ function IconCards() {
   )
 }
 
+function IconChevronDown() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  )
+}
+
 function IconChevronLeft() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -265,6 +273,7 @@ export default function Home() {
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [sidebarExpanded, setSidebarExpanded] = useState(false)
+  const [openCategoryKey, setOpenCategoryKey] = useState('')
   const [history, setHistory] = useState([])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [banners, setBanners] = useState([])
@@ -440,6 +449,21 @@ export default function Home() {
     return [{ id: 'all', label: 'All Games' }, ...map.values()]
   }, [games])
 
+  const groupedGamesByCategory = useMemo(() => {
+    const map = new Map()
+    for (const game of Array.isArray(games) ? games : []) {
+      if (!game) continue
+      const cats = getGameCategoriesList(game)
+      const primary = cats[0] || 'Other'
+      const key = primary.toLowerCase()
+      if (!map.has(key)) {
+        map.set(key, { id: key, label: primary, games: [] })
+      }
+      map.get(key).games.push(game)
+    }
+    return Array.from(map.values())
+  }, [games])
+
   if (loading) {
     return (
       <div className="flex min-h-svh items-center justify-center bg-[var(--bg)]">
@@ -589,37 +613,62 @@ export default function Home() {
             <span className="nav-item-label">Search</span>
           </button>
 
-          <div className="nav-section-label">Live Casino</div>
+          <div className="nav-section-label">Categories</div>
 
-          <button
-            type="button"
-            title="All Games"
-            className="nav-item"
-            onClick={jumpToGamesSection}
-          >
-            <IconRoulette />
-            <span className="nav-item-label">All Games</span>
-          </button>
+          {groupedGamesByCategory.map((group) => {
+            const isOpen = openCategoryKey === group.id
+            const CatIcon =
+              group.id.includes('crash')
+                ? IconFlame
+                : group.id.includes('poker') || group.id.includes('rummy') || group.id.includes('teen')
+                  ? IconCards
+                  : IconRoulette
 
-          <button
-            type="button"
-            title="Crash &amp; Shows"
-            className="nav-item"
-            onClick={jumpToGamesSection}
-          >
-            <IconFlame />
-            <span className="nav-item-label">Crash &amp; Shows</span>
-          </button>
+            return (
+              <div key={group.id} className="nav-group">
+                <button
+                  type="button"
+                  title={group.label}
+                  className={`nav-item ${isOpen ? 'is-active' : ''}`}
+                  aria-expanded={isOpen}
+                  onClick={() => {
+                    setActiveCategory(group.id)
+                    if (!sidebarExpanded && !menuOpen) {
+                      setSidebarExpanded(true)
+                      setOpenCategoryKey(group.id)
+                    } else {
+                      setOpenCategoryKey((prev) => (prev === group.id ? '' : group.id))
+                    }
+                  }}
+                >
+                  <CatIcon />
+                  <span className="nav-item-label">{group.label}</span>
+                  <span className={`nav-chevron ${isOpen ? 'is-open' : ''}`}>
+                    <IconChevronDown />
+                  </span>
+                </button>
 
-          <button
-            type="button"
-            title="Card Tables"
-            className="nav-item"
-            onClick={jumpToGamesSection}
-          >
-            <IconCards />
-            <span className="nav-item-label">Card Tables</span>
-          </button>
+                {isOpen ? (
+                  <div className="nav-sublist" role="region" aria-label={`${group.label} games`}>
+                    {group.games.map((g) => (
+                      <button
+                        key={g.id || g.code || g.slug || g.name}
+                        type="button"
+                        className="nav-subitem"
+                        title={g.name || g.code}
+                        onClick={() => {
+                          setMenuOpen(false)
+                          launchSelectedGame(g)
+                        }}
+                      >
+                        {g.name || g.code || 'Game'}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
 
           <div className="my-2 h-px w-full bg-white/10" />
 
@@ -764,8 +813,19 @@ export default function Home() {
                 <HeroSection
                   banners={banners}
                   loading={bannersLoading}
-                  onPlayFeatured={() => {
-                    if (ludoGame) launchSelectedGame(ludoGame)
+                  onPlayFeatured={(slide) => {
+                    const targetId = String(slide?.gameId || '').toLowerCase()
+                    const targetName = String(slide?.gameName || '').toLowerCase()
+                    const linkedGame =
+                      (targetId || targetName) &&
+                      games.find((g) => {
+                        if (!g || g.maintenanceMode) return false
+                        const gid = String(g.id || g.code || g.slug || '').toLowerCase()
+                        const gname = String(g.name || '').toLowerCase()
+                        return (targetId && gid === targetId) || (targetName && gname.includes(targetName))
+                      })
+                    if (linkedGame) launchSelectedGame(linkedGame)
+                    else if (ludoGame) launchSelectedGame(ludoGame)
                     else if (recommendedGames[0]) launchSelectedGame(recommendedGames[0])
                     else jumpToGamesSection()
                   }}
@@ -834,7 +894,7 @@ export default function Home() {
                             >
                               {game.thumbnail ? (
                                 <img
-                                  src={game.thumbnail}
+                                  src={resolveAssetUrl(game.thumbnail)}
                                   alt={game.name}
                                   className="w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-300"
                                   loading="lazy"

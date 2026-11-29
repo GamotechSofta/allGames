@@ -1,10 +1,14 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { nanoid } from 'nanoid'
 import sharp from 'sharp'
 import { HeroBanner } from '../models/heroBanner.model.js'
+import { GameBanner } from '../models/gameBanner.model.js'
 
-const BANNERS_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads', 'banners')
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const BANNERS_UPLOAD_DIR = path.resolve(__dirname, '..', 'uploads', 'banners')
+const GAMES_UPLOAD_DIR = path.resolve(__dirname, '..', 'uploads', 'games')
 
 function normalizeUrl(value) {
   const raw = String(value || '').trim()
@@ -43,6 +47,8 @@ function toBannerPayload(body = {}) {
 
   return {
     title,
+    gameId: String(body.gameId || '').trim(),
+    gameName: String(body.gameName || '').trim(),
     subtitle: String(body.subtitle || '').trim(),
     pill: String(body.pill || '').trim(),
     deviceType,
@@ -267,6 +273,81 @@ export async function deleteHeroBanner(req, res) {
     return res.status(500).json({
       success: false,
       message: error.message || 'Failed to delete hero banner',
+    })
+  }
+}
+
+/** PUT /api/admin/game-banners/:gameId — upload/replace a game card banner as WebP */
+export async function upsertGameBanner(req, res) {
+  try {
+    const gameId = String(req.params.gameId || '').trim().toUpperCase()
+    if (!gameId) {
+      return res.status(400).json({ success: false, message: 'gameId is required' })
+    }
+
+    let thumbnailUrl = normalizeUrl(req.body?.thumbnail)
+    let sizeBytes = 0
+
+    if (req.file && req.file.buffer) {
+      await fs.mkdir(GAMES_UPLOAD_DIR, { recursive: true })
+      const safeId = gameId.replace(/[^A-Z0-9_-]/g, '').toLowerCase() || 'game'
+      const filename = `${safeId}-${nanoid(8)}.webp`
+      const outPath = path.join(GAMES_UPLOAD_DIR, filename)
+
+      const { data, info } = await sharp(req.file.buffer)
+        .rotate()
+        .resize({ width: 720, withoutEnlargement: true })
+        .webp({ quality: 78, effort: 6 })
+        .toBuffer({ resolveWithObject: true })
+
+      await fs.writeFile(outPath, data)
+      thumbnailUrl = `/uploads/games/${filename}`
+      sizeBytes = info.size
+    }
+
+    if (!thumbnailUrl) {
+      return res.status(400).json({
+        success: false,
+        message: 'Image file or valid thumbnail URL is required',
+      })
+    }
+
+    const gameName = String(req.body?.gameName || '').trim()
+    const doc = await GameBanner.findOneAndUpdate(
+      { gameId },
+      { $set: { gameId, gameName, thumbnail: thumbnailUrl } },
+      { upsert: true, new: true },
+    )
+
+    return res.json({
+      success: true,
+      data: doc,
+      sizeBytes,
+      message: `Updated banner for ${gameName || gameId}`,
+    })
+  } catch (error) {
+    console.error('[GAME BANNER] upsert error', error)
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to update game banner',
+    })
+  }
+}
+
+/** DELETE /api/admin/game-banners/:gameId — reset game banner to default */
+export async function resetGameBanner(req, res) {
+  try {
+    const gameId = String(req.params.gameId || '').trim().toUpperCase()
+    if (!gameId) {
+      return res.status(400).json({ success: false, message: 'gameId is required' })
+    }
+    await GameBanner.deleteOne({ gameId })
+    return res.json({ success: true, message: 'Game banner reset to default' })
+  } catch (error) {
+    console.error('[GAME BANNER] reset error', error)
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to reset game banner',
     })
   }
 }

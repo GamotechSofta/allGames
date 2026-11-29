@@ -17,6 +17,9 @@ import {
   deleteHeroBanner,
   uploadHeroBannerImage,
   resolveAssetUrl,
+  listGames,
+  uploadGameBannerImage,
+  resetGameBanner,
 } from './api'
 import siteLogo from './assets/image.png'
 
@@ -55,6 +58,8 @@ function IconBanners() {
 
 const EMPTY_BANNER_FORM = {
   deviceType: 'desktop',
+  gameId: '',
+  gameName: '',
   title: '',
   subtitle: '',
   pill: '',
@@ -501,6 +506,7 @@ function Dashboard({ admin, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [players, setPlayers] = useState([])
   const [banners, setBanners] = useState([])
+  const [gamesList, setGamesList] = useState([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [savingWalletId, setSavingWalletId] = useState('')
@@ -520,6 +526,8 @@ function Dashboard({ admin, onLogout }) {
   const [bannerFilter, setBannerFilter] = useState('all')
   const [bannerUploading, setBannerUploading] = useState(false)
   const [bannerUploadInfo, setBannerUploadInfo] = useState('')
+  const [replacingBannerId, setReplacingBannerId] = useState('')
+  const [replacingGameId, setReplacingGameId] = useState('')
   const [playerForm, setPlayerForm] = useState({
     username: '',
     phone: '',
@@ -638,6 +646,15 @@ function Dashboard({ admin, onLogout }) {
     setBanners(res.data || [])
   }
 
+  async function refreshGames() {
+    try {
+      const res = await listGames()
+      setGamesList(Array.isArray(res.data) ? res.data : [])
+    } catch {
+      /* keep existing games list */
+    }
+  }
+
   function startEditWallet(player) {
     setError('')
     setEditingWalletId(player.id)
@@ -674,7 +691,7 @@ function Dashboard({ admin, onLogout }) {
   }
 
   useEffect(() => {
-    Promise.all([refreshPlayers(), refreshBanners()]).catch((err) => setError(err.message))
+    Promise.all([refreshPlayers(), refreshBanners(), refreshGames()]).catch((err) => setError(err.message))
   }, [])
 
   useEffect(() => {
@@ -703,6 +720,8 @@ function Dashboard({ admin, onLogout }) {
     setEditingBannerId(banner._id)
     setBannerForm({
       deviceType,
+      gameId: banner.gameId || '',
+      gameName: banner.gameName || '',
       title: banner.title || '',
       subtitle: banner.subtitle || '',
       pill: banner.pill || '',
@@ -734,7 +753,6 @@ function Dashboard({ admin, onLogout }) {
         setBannerUploadInfo(
           `Converted to WebP${kb ? ` · ${kb}` : ''}${dims ? ` (${dims})` : ''}`,
         )
-        setNotice('Banner uploaded & converted to fast WebP')
       }
     } catch (err) {
       setError(err.message || 'Failed to upload banner image')
@@ -743,16 +761,73 @@ function Dashboard({ admin, onLogout }) {
     }
   }
 
+  async function onReplaceBannerImage(banner, e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !banner?._id) return
+    setReplacingBannerId(banner._id)
+    setError('')
+    try {
+      const res = await uploadHeroBannerImage(file, 'desktop')
+      const url = res.data?.url
+      if (!url) throw new Error('Upload did not return a URL')
+      await updateHeroBanner(banner._id, {
+        ...banner,
+        deviceType: 'desktop',
+        image: url,
+        mobileImage: url,
+      })
+      await refreshBanners()
+      const kb = res.data?.sizeBytes ? ` (${Math.round(res.data.sizeBytes / 1024)} KB WebP)` : ''
+      setBannerUploadInfo(`Replaced "${banner.title}"${kb}`)
+    } catch (err) {
+      setError(err.message || 'Failed to replace banner image')
+    } finally {
+      setReplacingBannerId('')
+    }
+  }
+
+  async function onReplaceGameBanner(game, e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    const gid = String(game?.id || game?.code || '').trim()
+    if (!file || !gid) return
+    setReplacingGameId(gid)
+    setError('')
+    try {
+      await uploadGameBannerImage(gid, game.name || gid, file)
+      await refreshGames()
+    } catch (err) {
+      setError(err.message || 'Failed to update game banner')
+    } finally {
+      setReplacingGameId('')
+    }
+  }
+
+  async function onResetGameBanner(game) {
+    const gid = String(game?.id || game?.code || '').trim()
+    if (!gid) return
+    setReplacingGameId(gid)
+    setError('')
+    try {
+      await resetGameBanner(gid)
+      await refreshGames()
+    } catch (err) {
+      setError(err.message || 'Failed to reset game banner')
+    } finally {
+      setReplacingGameId('')
+    }
+  }
+
   async function onSaveBanner(e) {
     e.preventDefault()
     setBusy(true)
     setError('')
     try {
-      const deviceType = bannerForm.deviceType === 'mobile' ? 'mobile' : 'desktop'
       const payload = {
         ...bannerForm,
-        deviceType,
-        mobileImage: deviceType === 'mobile' ? bannerForm.image : '',
+        deviceType: 'desktop',
+        mobileImage: bannerForm.image,
         sortOrder: Number(bannerForm.sortOrder) || 0,
       }
       if (editingBannerId) {
@@ -760,8 +835,9 @@ function Dashboard({ admin, onLogout }) {
       } else {
         await addHeroBanner(payload)
       }
-      setBannerForm({ ...EMPTY_BANNER_FORM, deviceType })
+      setBannerForm(EMPTY_BANNER_FORM)
       setEditingBannerId('')
+      setBannerUploadInfo('')
       await refreshBanners()
     } catch (err) {
       setError(err.message)
@@ -1186,23 +1262,100 @@ function Dashboard({ admin, onLogout }) {
                     </div>
                   </section>
                 </div>
+
+                {(() => {
+                  const hero = banners.find((b) => b.status === 'active' || b.isActive) || banners[0]
+                  const heroPreview = hero ? resolveAssetUrl(hero.image || hero.mobileImage) : ''
+                  return (
+                    <section className="admin-section mt-4">
+                      <div className="admin-section-head">
+                        <div>
+                          <h2 className="admin-section-title">Current Hero Banner</h2>
+                          <p className="admin-section-subtitle">
+                            Shown at the top of the player home page (both Desktop &amp; Mobile).
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => selectTab('banners')}
+                          className="btn-game btn-play px-4 py-2 text-xs"
+                        >
+                          Change Hero Banner
+                        </button>
+                      </div>
+                      <div className="admin-section-body">
+                        {hero ? (
+                          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                            {heroPreview ? (
+                              <img
+                                src={heroPreview}
+                                alt={hero.title}
+                                style={{
+                                  width: '14rem',
+                                  height: 'auto',
+                                  borderRadius: 10,
+                                  border: '1px solid var(--border)',
+                                  objectFit: 'contain',
+                                }}
+                              />
+                            ) : null}
+                            <div className="space-y-1.5 min-w-0">
+                              <p className="font-display text-base font-bold text-white m-0">
+                                {hero.title}
+                              </p>
+                              <p className="text-xs font-semibold text-emerald-300 m-0">
+                                Game: {hero.gameName || 'General Promotion'}
+                              </p>
+                              <div className="pt-1 flex flex-wrap gap-2">
+                                <label className="btn-game btn-ghost btn-compact cursor-pointer">
+                                  {replacingBannerId === hero._id ? 'Replacing…' : 'Upload New Image'}
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    disabled={replacingBannerId === hero._id}
+                                    onChange={(e) => onReplaceBannerImage(hero, e)}
+                                    style={{ display: 'none' }}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    startEditBanner(hero)
+                                    selectTab('banners')
+                                  }}
+                                  className="btn-game btn-ghost btn-compact"
+                                >
+                                  Edit Details
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-[var(--muted)] m-0">
+                            No hero banner configured yet. Click &ldquo;Change Hero Banner&rdquo; to upload one.
+                          </p>
+                        )}
+                      </div>
+                    </section>
+                  )
+                })()}
               </>
             ) : tab === 'banners' ? (
               <div className="admin-metrics">
                 <div className="admin-metric">
                   <p className="admin-metric-label">Total banners</p>
                   <p className="admin-metric-value">{banners.length}</p>
-                  <p className="admin-metric-hint">{activeBanners} active in lobby</p>
+                  <p className="admin-metric-hint">Saved in banner library</p>
                 </div>
                 <div className="admin-metric">
-                  <p className="admin-metric-label">Desktop banners</p>
-                  <p className="admin-metric-value is-gold">{desktopBannersCount}</p>
-                  <p className="admin-metric-hint">Shown on desktop (&gt;768px)</p>
+                  <p className="admin-metric-label">Active hero banners</p>
+                  <p className="admin-metric-value is-green">{activeBanners}</p>
+                  <p className="admin-metric-hint">Live on Desktop &amp; Mobile</p>
                 </div>
                 <div className="admin-metric">
-                  <p className="admin-metric-label">Mobile banners</p>
-                  <p className="admin-metric-value is-green">{mobileBannersCount}</p>
-                  <p className="admin-metric-hint">Shown on mobile (≤768px)</p>
+                  <p className="admin-metric-label">Inactive</p>
+                  <p className="admin-metric-value is-gold">{Math.max(0, banners.length - activeBanners)}</p>
+                  <p className="admin-metric-hint">Hidden from players</p>
                 </div>
               </div>
             ) : (
@@ -1602,55 +1755,46 @@ function Dashboard({ admin, onLogout }) {
                   <div className="admin-section-head">
                     <div>
                       <h2 className="admin-section-title">
-                        {editingBannerId ? 'Edit banner' : 'Add banner'}
+                        {editingBannerId ? 'Edit Top Hero Banner' : 'Add Top Hero Banner'}
                       </h2>
                       <p className="admin-section-subtitle">
-                        Banners appear in the player lobby hero carousel. Use image URLs (https).
+                        Only for the large Top Hero Banner at the top of the home page. To change individual game card images, use the &ldquo;All Games Banners&rdquo; section at the bottom.
                       </p>
                     </div>
                   </div>
                   <form onSubmit={onSaveBanner} className="admin-section-body">
-                    <div className="mb-4">
-                      <span className="admin-field-label block mb-2">
-                        1. Select banner type (Desktop or Mobile)
-                      </span>
-                      <div
-                        role="radiogroup"
-                        aria-label="Banner device type"
-                        className="flex flex-wrap gap-2"
-                      >
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={bannerForm.deviceType === 'desktop'}
-                          onClick={() =>
-                            setBannerForm((f) => ({ ...f, deviceType: 'desktop' }))
-                          }
-                          className={`btn-game px-4 py-2 text-sm ${
-                            bannerForm.deviceType === 'desktop' ? 'btn-play' : 'btn-ghost'
-                          }`}
-                        >
-                          Desktop Banner
-                        </button>
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={bannerForm.deviceType === 'mobile'}
-                          onClick={() =>
-                            setBannerForm((f) => ({ ...f, deviceType: 'mobile' }))
-                          }
-                          className={`btn-game px-4 py-2 text-sm ${
-                            bannerForm.deviceType === 'mobile' ? 'btn-play' : 'btn-ghost'
-                          }`}
-                        >
-                          Mobile Banner
-                        </button>
-                      </div>
-                    </div>
-
                     <div className="admin-form-grid cols-3">
                       <label className="admin-field">
-                        <span className="admin-field-label">Title</span>
+                        <span className="admin-field-label">1. Which game is this banner for?</span>
+                        <select
+                          className="admin-input"
+                          value={bannerForm.gameId || bannerForm.gameName || ''}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            const matched = gamesList.find(
+                              (g) => String(g.id || g.code || g.name) === val,
+                            )
+                            setBannerForm((f) => ({
+                              ...f,
+                              gameId: matched ? String(matched.id || matched.code || '') : '',
+                              gameName: matched ? String(matched.name || '') : '',
+                              title: f.title || (matched ? `${matched.name} Tournament` : ''),
+                            }))
+                          }}
+                        >
+                          <option value="">General Promotion (No specific game)</option>
+                          {gamesList.map((g) => {
+                            const gid = String(g.id || g.code || g.name)
+                            return (
+                              <option key={gid} value={gid}>
+                                {g.name || g.code}
+                              </option>
+                            )
+                          })}
+                        </select>
+                      </label>
+                      <label className="admin-field">
+                        <span className="admin-field-label">3. Banner Name / Title</span>
                         <input
                           required
                           placeholder="e.g. Welcome Bonus"
@@ -1710,9 +1854,7 @@ function Dashboard({ admin, onLogout }) {
                       </label>
                       <label className="admin-field span-2">
                         <span className="admin-field-label">
-                          {bannerForm.deviceType === 'mobile'
-                            ? 'Mobile image URL or uploaded WebP path'
-                            : 'Desktop image URL or uploaded WebP path'}
+                          Banner image URL or uploaded WebP path
                         </span>
                         <input
                           required
@@ -1743,8 +1885,8 @@ function Dashboard({ admin, onLogout }) {
                         {busy
                           ? 'Saving…'
                           : editingBannerId
-                            ? `Update ${bannerForm.deviceType} banner`
-                            : `Add ${bannerForm.deviceType} banner`}
+                            ? 'Update Banner'
+                            : 'Add Banner'}
                       </button>
                       {editingBannerId ? (
                         <button
@@ -1765,56 +1907,34 @@ function Dashboard({ admin, onLogout }) {
                 <section className="admin-section">
                   <div className="admin-section-head">
                     <div>
-                      <h2 className="admin-section-title">Banner catalog</h2>
+                      <h2 className="admin-section-title">Existing Banners ({banners.length})</h2>
                       <p className="admin-section-subtitle">
-                        Filter by Desktop or Mobile, toggle visibility, edit, or delete banners.
+                        Click &ldquo;Replace Image&rdquo; on any banner below to swap its image immediately (auto-converts to fast WebP).
                       </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setBannerFilter('all')}
-                        className={`btn-game btn-compact ${bannerFilter === 'all' ? 'btn-play' : 'btn-ghost'}`}
-                      >
-                        All ({banners.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBannerFilter('desktop')}
-                        className={`btn-game btn-compact ${bannerFilter === 'desktop' ? 'btn-play' : 'btn-ghost'}`}
-                      >
-                        Desktop ({desktopBannersCount})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBannerFilter('mobile')}
-                        className={`btn-game btn-compact ${bannerFilter === 'mobile' ? 'btn-play' : 'btn-ghost'}`}
-                      >
-                        Mobile ({mobileBannersCount})
-                      </button>
                     </div>
                   </div>
                   <div className="admin-section-body flush">
-                    {!filteredBanners.length ? (
+                    {!banners.length ? (
                       <div className="admin-empty">
                         <div className="admin-empty-icon">
                           <IconBanners />
                         </div>
-                        <p className="admin-empty-title">
-                          {bannerFilter === 'all'
-                            ? 'No banners yet'
-                            : `No ${bannerFilter} banners yet`}
-                        </p>
+                        <p className="admin-empty-title">No banners yet</p>
                         <p className="admin-empty-text">
-                          Select {bannerFilter === 'mobile' ? 'Mobile' : 'Desktop'} Banner above to add one.
+                          Use the form above to add your first home banner.
                         </p>
                       </div>
                     ) : (
-                      <div className="game-grid" style={{ padding: '1rem', display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
-                        {filteredBanners.map((b) => {
+                      <div className="game-grid" style={{ padding: '1rem', display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+                        {banners.map((b) => {
                           const isActive = b.status === 'active' || b.isActive
-                          const deviceType = b.deviceType === 'mobile' ? 'mobile' : 'desktop'
                           const previewUrl = resolveAssetUrl(b.image || b.mobileImage)
+                          const isReplacing = replacingBannerId === b._id
+                          const linkedGame = gamesList.find(
+                            (g) =>
+                              (b.gameId && String(g.id || g.code).toLowerCase() === String(b.gameId).toLowerCase()) ||
+                              (b.gameName && String(g.name).toLowerCase() === String(b.gameName).toLowerCase()),
+                          )
                           return (
                             <article key={b._id} className="game-card" style={{ border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden', background: 'var(--panel)' }}>
                               <div style={{ background: '#111' }}>
@@ -1826,24 +1946,44 @@ function Dashboard({ admin, onLogout }) {
                                   />
                                 ) : null}
                               </div>
-                              <div style={{ padding: '0.9rem 1rem', display: 'grid', gap: '0.55rem' }}>
+                              <div style={{ padding: '0.9rem 1rem', display: 'grid', gap: '0.6rem' }}>
                                 <div className="flex items-start justify-between gap-2">
-                                  <div className="min-w-0">
-                                    <h3 className="font-display text-sm font-bold text-white truncate">
-                                      {b.title}
-                                    </h3>
-                                    <p className="text-[0.68rem] font-semibold uppercase tracking-wider text-amber-300 mt-0.5">
-                                      {deviceType === 'mobile' ? 'Mobile Banner' : 'Desktop Banner'}
-                                    </p>
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    {linkedGame?.thumbnail ? (
+                                      <img
+                                        src={linkedGame.thumbnail}
+                                        alt={linkedGame.name}
+                                        style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover', flexShrink: 0, border: '1px solid rgba(255,255,255,0.12)' }}
+                                      />
+                                    ) : null}
+                                    <div className="min-w-0">
+                                      <h3 className="font-display text-sm font-bold text-white truncate">
+                                        {b.title}
+                                      </h3>
+                                      <p className="text-xs font-semibold text-emerald-300 mt-0.5 truncate">
+                                        Game: {linkedGame?.name || b.gameName || 'General Promotion'}
+                                        {b.gameId ? ` (${b.gameId})` : ''}
+                                      </p>
+                                    </div>
                                   </div>
                                   <span className={`status-pill ${isActive ? 'active' : 'inactive'}`}>
-                                    {isActive ? 'Active' : 'Inactive'}
+                                    {isActive ? 'Active on Site' : 'Hidden'}
                                   </span>
                                 </div>
-                                <p className="text-[0.65rem] text-[var(--muted)]">
-                                  Order {b.sortOrder ?? 0}
+                                <p className="text-[0.68rem] text-[var(--muted)] truncate" title={b.image}>
+                                  Order: {b.sortOrder ?? 0} · File: {b.image}
                                 </p>
                                 <div className="player-actions flex-wrap gap-1.5">
+                                  <label className="btn-game btn-play btn-compact cursor-pointer">
+                                    {isReplacing ? 'Replacing…' : 'Replace Banner'}
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      disabled={isReplacing}
+                                      onChange={(e) => onReplaceBannerImage(b, e)}
+                                      style={{ display: 'none' }}
+                                    />
+                                  </label>
                                   <button
                                     type="button"
                                     onClick={() => startEditBanner(b)}
@@ -1854,17 +1994,113 @@ function Dashboard({ admin, onLogout }) {
                                   <button
                                     type="button"
                                     onClick={() => onToggleBanner(b)}
-                                    className="btn-game btn-play btn-compact"
+                                    className="btn-game btn-ghost btn-compact"
                                   >
-                                    {isActive ? 'Disable' : 'Enable'}
+                                    {isActive ? 'Hide' : 'Show'}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => onDeleteBanner(b)}
                                     className="btn-game btn-danger btn-compact"
                                   >
-                                    Delete
+                                    Remove Old Banner
                                   </button>
+                                </div>
+                              </div>
+                            </article>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                <section className="admin-section">
+                  <div className="admin-section-head">
+                    <div>
+                      <h2 className="admin-section-title">
+                        All Games Banners ({gamesList.length} Games)
+                      </h2>
+                      <p className="admin-section-subtitle">
+                        Change any game&apos;s card image shown in Recommended Games &amp; Games Grid (does NOT change the Top Hero Banner). Auto-converts to fast WebP.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="admin-section-body flush">
+                    {!gamesList.length ? (
+                      <div className="admin-empty">
+                        <p className="admin-empty-title">No games loaded</p>
+                      </div>
+                    ) : (
+                      <div
+                        className="game-grid"
+                        style={{
+                          padding: '1rem',
+                          display: 'grid',
+                          gap: '0.85rem',
+                          gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                        }}
+                      >
+                        {gamesList.map((g) => {
+                          const gid = String(g.id || g.code || g.name)
+                          const thumbUrl = resolveAssetUrl(g.thumbnail)
+                          const isBusy = replacingGameId === gid
+                          return (
+                            <article
+                              key={gid}
+                              className="game-card"
+                              style={{
+                                border: '1px solid var(--border)',
+                                borderRadius: 12,
+                                overflow: 'hidden',
+                                background: 'var(--panel)',
+                              }}
+                            >
+                              <div style={{ background: '#111', aspectRatio: '16 / 10', overflow: 'hidden' }}>
+                                {thumbUrl ? (
+                                  <img
+                                    src={thumbUrl}
+                                    alt={g.name}
+                                    style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
+                                    loading="lazy"
+                                  />
+                                ) : null}
+                              </div>
+                              <div style={{ padding: '0.75rem 0.85rem', display: 'grid', gap: '0.5rem' }}>
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <h3 className="font-display text-sm font-bold text-white truncate">
+                                      {g.name}
+                                    </h3>
+                                    <p className="text-[0.68rem] text-[var(--muted)] truncate">
+                                      ID: {gid}
+                                    </p>
+                                  </div>
+                                  <span className={`status-pill ${g.hasCustomBanner ? 'active' : ''}`}>
+                                    {g.hasCustomBanner ? 'Custom WebP' : 'Default'}
+                                  </span>
+                                </div>
+                                <div className="player-actions flex-wrap gap-1.5">
+                                  <label className="btn-game btn-play btn-compact cursor-pointer">
+                                    {isBusy ? 'Uploading…' : 'Change Banner'}
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      disabled={isBusy}
+                                      onChange={(e) => onReplaceGameBanner(g, e)}
+                                      style={{ display: 'none' }}
+                                    />
+                                  </label>
+                                  {g.hasCustomBanner ? (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => onResetGameBanner(g)}
+                                      className="btn-game btn-ghost btn-compact"
+                                    >
+                                      Reset
+                                    </button>
+                                  ) : null}
                                 </div>
                               </div>
                             </article>

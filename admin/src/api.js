@@ -126,6 +126,18 @@ export async function uploadHeroBannerImage(file, deviceType = 'desktop') {
 }
 
 export const listHeroBanners = () => api('/admin/hero-banners')
+
+export async function listGames() {
+  const headers = {}
+  const auth = getAdmin()?.token
+  if (auth) headers.Authorization = `Bearer ${auth}`
+  const res = await fetch(`${API_ROOT}/api/games`, { headers })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || data.success === false) {
+    throw new Error(data.message || `Request failed (${res.status})`)
+  }
+  return data
+}
 export const addHeroBanner = (payload) =>
   api('/admin/hero-banners', { method: 'POST', body: payload })
 export const updateHeroBanner = (id, payload) =>
@@ -137,4 +149,26 @@ export const toggleHeroBanner = (id, payload = {}) =>
   })
 export const deleteHeroBanner = (id) =>
   api(`/admin/hero-banners/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+export async function uploadGameBannerImage(gameId, gameName, file) {
+  const form = new FormData()
+  form.append('gameName', gameName || '')
+  form.append('file', file)
+  const headers = {}
+  const auth = getAdmin()?.token
+  if (auth) headers.Authorization = `Bearer ${auth}`
+  const res = await fetch(`${API_ROOT}/api/admin/game-banners/${encodeURIComponent(gameId)}`, {
+    method: 'PUT',
+    headers,
+    body: form,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || data.success === false) {
+    throw new Error(data.message || `Upload failed (${res.status})`)
+  }
+  return data
+}
+
+export const resetGameBanner = (gameId) =>
+  api(`/admin/game-banners/${encodeURIComponent(gameId)}`, { method: 'DELETE' })
 

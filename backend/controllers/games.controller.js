@@ -1,6 +1,7 @@
 import axios from 'axios'
 import crypto from 'crypto'
 import { findPlayerById } from '../store.js'
+import { GameBanner } from '../models/gameBanner.model.js'
 
 const DEFAULT_OPERATIONS_BASE = 'https://operations.dpbossking.com'
 
@@ -187,7 +188,25 @@ export async function listGames(_req, res) {
           ? payload
           : []
 
-    const games = list.map(normalizeGame).filter(Boolean)
+    const overrides = await GameBanner.find({}).lean().catch(() => [])
+    const overrideMap = new Map(
+      overrides.map((o) => [String(o.gameId || '').toUpperCase(), o.thumbnail]),
+    )
+
+    const games = list
+      .map(normalizeGame)
+      .filter(Boolean)
+      .map((g) => {
+        const key = String(g.id || g.code || '').toUpperCase()
+        const customThumb = overrideMap.get(key)
+        if (!customThumb) return g
+        return {
+          ...g,
+          defaultThumbnail: g.thumbnail,
+          thumbnail: customThumb,
+          hasCustomBanner: true,
+        }
+      })
 
     return res.json({
       success: true,

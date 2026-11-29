@@ -1,4 +1,6 @@
 import 'dotenv/config'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cors from 'cors'
 import bcrypt from 'bcryptjs'
@@ -31,6 +33,11 @@ function parseCorsOrigins() {
     .filter(Boolean)
   if (!raw.length) return true // reflect request origin in dev if unset
   if (raw.includes('*')) return true
+  if (process.env.NODE_ENV !== 'production') {
+    for (const devOrigin of ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175']) {
+      if (!raw.includes(devOrigin)) raw.push(devOrigin)
+    }
+  }
   return raw
 }
 
@@ -243,6 +250,16 @@ app.get('/api/v1/wallet/history', authRequired, async (req, res) => {
     return res.status(500).json({ success: false, message: 'Failed to load wallet history' })
   }
 })
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+app.use(
+  '/uploads',
+  express.static(path.join(__dirname, 'uploads'), {
+    maxAge: '365d',
+    immutable: true,
+  }),
+)
 
 app.use('/api/admin', adminRoutes)
 app.use('/api/v1/admin', adminRoutes)

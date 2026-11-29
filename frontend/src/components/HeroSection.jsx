@@ -127,12 +127,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
 
   const slides = useMemo(() => {
     const list = Array.isArray(banners) ? banners.filter(Boolean) : []
-    const deviceMatched = list.filter((banner) => {
-      const deviceType = banner.deviceType === 'mobile' ? 'mobile' : 'desktop'
-      return deviceType === currentDevice
-    })
-    const active = deviceMatched.length ? deviceMatched : list
-    if (active.length) return active
+    if (list.length) return list
     return [
       {
         _id: 'default-royal-ludo',
@@ -142,7 +137,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
         isLocalFallback: true,
       },
     ]
-  }, [banners, currentDevice])
+  }, [banners])
 
   const slideCount = slides.length
 

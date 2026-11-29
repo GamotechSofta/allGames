@@ -3,6 +3,8 @@ import mongoose from 'mongoose'
 const heroBannerSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
+    gameId: { type: String, default: '', trim: true },
+    gameName: { type: String, default: '', trim: true },
     subtitle: { type: String, default: '', trim: true },
     pill: { type: String, default: '', trim: true },
     deviceType: {

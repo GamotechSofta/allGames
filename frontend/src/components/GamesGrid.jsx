@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { resolveAssetUrl } from '../api'
 import './GamesGrid.css'
 
 const FAV_KEY = 'allgames_favs'
@@ -326,13 +327,14 @@ export default function GamesGrid({
               !isMaintenance && Boolean(game.id || game.code || targetUrl)
             const isFav = favs.includes(game._key)
             const primaryCat = game._categoryLabels[0] || 'Casino'
+            const thumbUrl = resolveAssetUrl(game.thumbnail)
 
             const cardBody = (
               <>
                 <div className="games-thumb-wrap">
-                  {game.thumbnail ? (
+                  {thumbUrl ? (
                     <img
-                      src={game.thumbnail}
+                      src={thumbUrl}
                       alt={game.name}
                       className="games-thumb"
                       loading="lazy"
