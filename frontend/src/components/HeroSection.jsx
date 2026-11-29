@@ -212,6 +212,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
           const imageUrl = isBundledBanner ? localFallback : resolveAssetUrl(rawUrl)
           const altText = slide.title || `Promotional banner ${i + 1}`
           const isActive = i === index
+          const isFirstBanner = i === 0
 
           const mediaContent = imageUrl ? (
             <img
@@ -234,7 +235,9 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
           return (
             <article
               key={slide._id || slide.id || i}
-              className={`hero-slide ${isActive ? 'is-active' : ''}`}
+              className={`hero-slide ${isActive ? 'is-active' : ''} ${
+                isFirstBanner ? 'hero-slide-first' : ''
+              }`}
               aria-hidden={!isActive}
               role="group"
               aria-roledescription="slide"
@@ -254,6 +257,13 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
                 ) : (
                   mediaContent
                 )}
+                {isFirstBanner ? (
+                  <div className="hero-atmosphere" aria-hidden="true">
+                    <div className="hero-cloud-layer hero-cloud-layer-1" />
+                    <div className="hero-cloud-layer hero-cloud-layer-2" />
+                    <div className="hero-sparkles" />
+                  </div>
+                ) : null}
                 <div className="hero-bottom-fade" aria-hidden="true" />
                 {slide.ctaUrl || typeof onPlayFeatured === 'function' ? (
                   <div className="hero-trophy-cta">

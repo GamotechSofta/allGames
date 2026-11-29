@@ -325,45 +325,26 @@ export default function GamesGrid({
             const targetUrl = !isMaintenance ? game.launchUrl || game.demoUrl : ''
             const canLaunch =
               !isMaintenance && Boolean(game.id || game.code || targetUrl)
-            const isFav = favs.includes(game._key)
-            const primaryCat = game._categoryLabels[0] || 'Casino'
             const thumbUrl = resolveAssetUrl(game.thumbnail)
-
             const cardBody = (
-              <>
-                <div className="games-thumb-wrap">
-                  {thumbUrl ? (
-                    <img
-                      src={thumbUrl}
-                      alt={game.name}
-                      className="games-thumb"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="games-thumb-fallback">
-                      <span className="games-thumb-fallback-name">{game.name || 'Game'}</span>
-                    </div>
-                  )}
+              <div className="games-thumb-wrap">
+                {thumbUrl ? (
+                  <img
+                    src={thumbUrl}
+                    alt={game.name}
+                    className="games-thumb"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="games-thumb-fallback">
+                    <span className="games-thumb-fallback-name">{game.name || 'Game'}</span>
+                  </div>
+                )}
 
-                  {!isMaintenance ? (
-                    <div className="games-hover-overlay" aria-hidden="true">
-                      <span className="games-play-pill">
-                        <IconPlayTriangle />
-                        <span>Play Now</span>
-                      </span>
-                    </div>
-                  ) : null}
-
-                  {isMaintenance ? (
-                    <span className="games-status-badge is-maintenance">Maintenance</span>
-                  ) : null}
-                </div>
-
-                <div className="games-card-footer">
-                  <p className="games-card-title">{game.name || game.code || 'Game'}</p>
-                  <span className="games-card-cat">{primaryCat}</span>
-                </div>
-              </>
+                {isMaintenance ? (
+                  <span className="games-status-badge is-maintenance">Maintenance</span>
+                ) : null}
+              </div>
             )
 
             return (
@@ -371,16 +352,6 @@ export default function GamesGrid({
                 key={game._key}
                 className={`games-card ${isMaintenance ? 'is-disabled' : ''}`}
               >
-                <button
-                  type="button"
-                  className={`game-card-fav-btn ${isFav ? 'is-fav' : ''}`}
-                  aria-label={isFav ? `Remove ${game.name} from favorites` : `Add ${game.name} to favorites`}
-                  title={isFav ? 'Remove from favorites' : 'Add to favorites'}
-                  onClick={(e) => toggleFav(e, game._key)}
-                >
-                  <IconStar filled={isFav} />
-                </button>
-
                 {canLaunch && typeof onPlay === 'function' ? (
                   <button
                     type="button"

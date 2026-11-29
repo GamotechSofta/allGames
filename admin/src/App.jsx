@@ -727,7 +727,7 @@ function Dashboard({ admin, onLogout }) {
       subtitle: banner.subtitle || '',
       pill: banner.pill || '',
       image: banner.image || banner.mobileImage || '',
-      mobileImage: deviceType === 'mobile' ? banner.image || banner.mobileImage || '' : '',
+      mobileImage: banner.mobileImage || '',
       ctaLabel: banner.ctaLabel || '',
       ctaUrl: banner.ctaUrl || '',
       sortOrder: String(banner.sortOrder ?? 0),
@@ -736,7 +736,7 @@ function Dashboard({ admin, onLogout }) {
     setError('')
   }
 
-  async function onUploadBannerFile(e) {
+  async function onUploadBannerFile(e, target = 'desktop') {
     const files = Array.from(e.target.files || [])
     e.target.value = ''
     if (!files.length) return
@@ -745,14 +745,18 @@ function Dashboard({ admin, onLogout }) {
     setError('')
     try {
       if (files.length === 1) {
-        const res = await uploadHeroBannerImage(files[0], 'desktop')
+        const res = await uploadHeroBannerImage(files[0], target)
         const uploaded = res.data || {}
         if (uploaded.url) {
-          setBannerForm((f) => ({ ...f, image: uploaded.url }))
+          setBannerForm((f) =>
+            target === 'mobile'
+              ? { ...f, mobileImage: uploaded.url }
+              : { ...f, image: uploaded.url },
+          )
           const kb = uploaded.sizeBytes ? `${Math.round(uploaded.sizeBytes / 1024)} KB` : ''
           const dims = uploaded.width && uploaded.height ? `${uploaded.width}×${uploaded.height}` : ''
           setBannerUploadInfo(
-            `Converted to WebP${kb ? ` · ${kb}` : ''}${dims ? ` (${dims})` : ''}`,
+            `${target === 'mobile' ? 'Mobile' : 'Desktop'} WebP ready${kb ? ` · ${kb}` : ''}${dims ? ` (${dims})` : ''}`,
           )
         }
         return
@@ -764,7 +768,7 @@ function Dashboard({ admin, onLogout }) {
       for (let i = 0; i < files.length; i += 1) {
         const file = files[i]
         setBannerUploadInfo(`Uploading ${i + 1} of ${files.length}…`)
-        const res = await uploadHeroBannerImage(file, 'desktop')
+        const res = await uploadHeroBannerImage(file, target)
         const url = res.data?.url
         if (!url) continue
         const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
@@ -777,7 +781,7 @@ function Dashboard({ admin, onLogout }) {
           title,
           deviceType: 'desktop',
           image: url,
-          mobileImage: url,
+          mobileImage: target === 'mobile' ? url : '',
           sortOrder: baseOrder + i,
           status: 'active',
         })
@@ -792,25 +796,27 @@ function Dashboard({ admin, onLogout }) {
     }
   }
 
-  async function onReplaceBannerImage(banner, e) {
+  async function onReplaceBannerImage(banner, e, target = 'desktop') {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file || !banner?._id) return
-    setReplacingBannerId(banner._id)
+    setReplacingBannerId(`${banner._id}:${target}`)
     setError('')
     try {
-      const res = await uploadHeroBannerImage(file, 'desktop')
+      const res = await uploadHeroBannerImage(file, target)
       const url = res.data?.url
       if (!url) throw new Error('Upload did not return a URL')
       await updateHeroBanner(banner._id, {
         ...banner,
         deviceType: 'desktop',
-        image: url,
-        mobileImage: url,
+        image: target === 'desktop' ? url : banner.image,
+        mobileImage: target === 'mobile' ? url : banner.mobileImage || '',
       })
       await refreshBanners()
       const kb = res.data?.sizeBytes ? ` (${Math.round(res.data.sizeBytes / 1024)} KB WebP)` : ''
-      setBannerUploadInfo(`Replaced "${banner.title}"${kb}`)
+      setBannerUploadInfo(
+        `Replaced ${target} image for "${banner.title}"${kb}`,
+      )
     } catch (err) {
       setError(err.message || 'Failed to replace banner image')
     } finally {
@@ -858,7 +864,7 @@ function Dashboard({ admin, onLogout }) {
       const payload = {
         ...bannerForm,
         deviceType: 'desktop',
-        mobileImage: bannerForm.image,
+        mobileImage: bannerForm.mobileImage || '',
         sortOrder: Number(bannerForm.sortOrder) || 0,
       }
       if (editingBannerId) {
@@ -1862,7 +1868,7 @@ function Dashboard({ admin, onLogout }) {
                       </label>
                       <label className="admin-field span-2">
                         <span className="admin-field-label">
-                          Upload 1 or multiple banner images (auto-converts to fast WebP)
+                          Desktop Banner Image (1 or multiple files, auto-converts to WebP)
                         </span>
                         <div className="flex flex-wrap items-center gap-3">
                           <input
@@ -1870,7 +1876,7 @@ function Dashboard({ admin, onLogout }) {
                             accept="image/*"
                             multiple
                             disabled={bannerUploading}
-                            onChange={onUploadBannerFile}
+                            onChange={(e) => onUploadBannerFile(e, 'desktop')}
                             className="admin-input flex-1 min-w-[14rem]"
                           />
                           {bannerUploading ? (
@@ -1886,7 +1892,7 @@ function Dashboard({ admin, onLogout }) {
                       </label>
                       <label className="admin-field span-2">
                         <span className="admin-field-label">
-                          Banner image URL or uploaded WebP path
+                          Desktop image URL or uploaded WebP path
                         </span>
                         <input
                           required
@@ -1896,6 +1902,32 @@ function Dashboard({ admin, onLogout }) {
                           value={bannerForm.image}
                           onChange={(e) =>
                             setBannerForm((f) => ({ ...f, image: e.target.value }))
+                          }
+                        />
+                      </label>
+                      <label className="admin-field span-2">
+                        <span className="admin-field-label">
+                          Mobile Banner Image (optional — auto-converts to 800px WebP)
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={bannerUploading}
+                          onChange={(e) => onUploadBannerFile(e, 'mobile')}
+                          className="admin-input"
+                        />
+                      </label>
+                      <label className="admin-field span-2">
+                        <span className="admin-field-label">
+                          Mobile image URL (optional, defaults to Desktop if empty)
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="Optional separate mobile image URL"
+                          className="admin-input"
+                          value={bannerForm.mobileImage}
+                          onChange={(e) =>
+                            setBannerForm((f) => ({ ...f, mobileImage: e.target.value }))
                           }
                         />
                       </label>
@@ -1976,7 +2008,12 @@ function Dashboard({ admin, onLogout }) {
                         {banners.map((b) => {
                           const isActive = b.status === 'active' || b.isActive
                           const previewUrl = resolveAssetUrl(b.image || b.mobileImage)
-                          const isReplacing = replacingBannerId === b._id
+                          const mobilePreviewUrl =
+                            b.mobileImage && b.mobileImage !== b.image
+                              ? resolveAssetUrl(b.mobileImage)
+                              : ''
+                          const isReplacingDesktop = replacingBannerId === `${b._id}:desktop`
+                          const isReplacingMobile = replacingBannerId === `${b._id}:mobile`
                           const linkedGame = gamesList.find(
                             (g) =>
                               (b.gameId && String(g.id || g.code).toLowerCase() === String(b.gameId).toLowerCase()) ||
@@ -2022,12 +2059,22 @@ function Dashboard({ admin, onLogout }) {
                                 </p>
                                 <div className="player-actions flex-wrap gap-1.5">
                                   <label className="btn-game btn-play btn-compact cursor-pointer">
-                                    {isReplacing ? 'Replacing…' : 'Replace Banner'}
+                                    {isReplacingDesktop ? 'Replacing…' : 'Replace Desktop'}
                                     <input
                                       type="file"
                                       accept="image/*"
-                                      disabled={isReplacing}
-                                      onChange={(e) => onReplaceBannerImage(b, e)}
+                                      disabled={isReplacingDesktop || isReplacingMobile}
+                                      onChange={(e) => onReplaceBannerImage(b, e, 'desktop')}
+                                      style={{ display: 'none' }}
+                                    />
+                                  </label>
+                                  <label className="btn-game btn-ghost btn-compact cursor-pointer">
+                                    {isReplacingMobile ? 'Replacing…' : mobilePreviewUrl ? 'Replace Mobile' : '+ Mobile Image'}
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      disabled={isReplacingDesktop || isReplacingMobile}
+                                      onChange={(e) => onReplaceBannerImage(b, e, 'mobile')}
                                       style={{ display: 'none' }}
                                     />
                                   </label>

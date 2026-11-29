@@ -170,8 +170,8 @@
 
 .games-card:not(.is-disabled):hover {
   transform: translateY(-4px);
-  border-color: rgba(16, 185, 129, 0.55);
-  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45), 0 0 20px rgba(16, 185, 129, 0.15);
+  border-color: rgba(251, 191, 36, 0.55);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45), 0 0 20px rgba(251, 191, 36, 0.16);
 }
 
 .games-card.is-disabled {
