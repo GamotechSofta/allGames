@@ -528,6 +528,7 @@ function Dashboard({ admin, onLogout }) {
   const [bannerUploadInfo, setBannerUploadInfo] = useState('')
   const [replacingBannerId, setReplacingBannerId] = useState('')
   const [replacingGameId, setReplacingGameId] = useState('')
+  const bannerFormRef = useRef(null)
   const [playerForm, setPlayerForm] = useState({
     username: '',
     phone: '',
@@ -736,24 +737,54 @@ function Dashboard({ admin, onLogout }) {
   }
 
   async function onUploadBannerFile(e) {
-    const file = e.target.files?.[0]
+    const files = Array.from(e.target.files || [])
     e.target.value = ''
-    if (!file) return
+    if (!files.length) return
     setBannerUploading(true)
     setBannerUploadInfo('')
     setError('')
     try {
-      const deviceType = bannerForm.deviceType === 'mobile' ? 'mobile' : 'desktop'
-      const res = await uploadHeroBannerImage(file, deviceType)
-      const uploaded = res.data || {}
-      if (uploaded.url) {
-        setBannerForm((f) => ({ ...f, image: uploaded.url }))
-        const kb = uploaded.sizeBytes ? `${Math.round(uploaded.sizeBytes / 1024)} KB` : ''
-        const dims = uploaded.width && uploaded.height ? `${uploaded.width}×${uploaded.height}` : ''
-        setBannerUploadInfo(
-          `Converted to WebP${kb ? ` · ${kb}` : ''}${dims ? ` (${dims})` : ''}`,
-        )
+      if (files.length === 1) {
+        const res = await uploadHeroBannerImage(files[0], 'desktop')
+        const uploaded = res.data || {}
+        if (uploaded.url) {
+          setBannerForm((f) => ({ ...f, image: uploaded.url }))
+          const kb = uploaded.sizeBytes ? `${Math.round(uploaded.sizeBytes / 1024)} KB` : ''
+          const dims = uploaded.width && uploaded.height ? `${uploaded.width}×${uploaded.height}` : ''
+          setBannerUploadInfo(
+            `Converted to WebP${kb ? ` · ${kb}` : ''}${dims ? ` (${dims})` : ''}`,
+          )
+        }
+        return
       }
+
+      // Multiple files selected: convert & add each as an active hero banner
+      let addedCount = 0
+      const baseOrder = banners.length
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i]
+        setBannerUploadInfo(`Uploading ${i + 1} of ${files.length}…`)
+        const res = await uploadHeroBannerImage(file, 'desktop')
+        const url = res.data?.url
+        if (!url) continue
+        const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
+        const title =
+          bannerForm.title.trim()
+            ? `${bannerForm.title.trim()} ${i + 1}`
+            : cleanName || `Hero Banner ${baseOrder + i + 1}`
+        await addHeroBanner({
+          ...bannerForm,
+          title,
+          deviceType: 'desktop',
+          image: url,
+          mobileImage: url,
+          sortOrder: baseOrder + i,
+          status: 'active',
+        })
+        addedCount += 1
+      }
+      await refreshBanners()
+      setBannerUploadInfo(`Added ${addedCount} hero banners (WebP)`)
     } catch (err) {
       setError(err.message || 'Failed to upload banner image')
     } finally {
@@ -1762,7 +1793,7 @@ function Dashboard({ admin, onLogout }) {
                       </p>
                     </div>
                   </div>
-                  <form onSubmit={onSaveBanner} className="admin-section-body">
+                  <form ref={bannerFormRef} onSubmit={onSaveBanner} className="admin-section-body">
                     <div className="admin-form-grid cols-3">
                       <label className="admin-field">
                         <span className="admin-field-label">1. Which game is this banner for?</span>
@@ -1831,12 +1862,13 @@ function Dashboard({ admin, onLogout }) {
                       </label>
                       <label className="admin-field span-2">
                         <span className="admin-field-label">
-                          Upload banner image (auto-converts to fast WebP)
+                          Upload 1 or multiple banner images (auto-converts to fast WebP)
                         </span>
                         <div className="flex flex-wrap items-center gap-3">
                           <input
                             type="file"
                             accept="image/*"
+                            multiple
                             disabled={bannerUploading}
                             onChange={onUploadBannerFile}
                             className="admin-input flex-1 min-w-[14rem]"
@@ -1909,9 +1941,24 @@ function Dashboard({ admin, onLogout }) {
                     <div>
                       <h2 className="admin-section-title">Existing Banners ({banners.length})</h2>
                       <p className="admin-section-subtitle">
-                        Click &ldquo;Replace Image&rdquo; on any banner below to swap its image immediately (auto-converts to fast WebP).
+                        All active banners rotate with a dissolve animation in the Hero Section. Click &ldquo;Replace Banner&rdquo; to swap an image or &ldquo;+ Add More Hero Banner&rdquo; to add another.
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      className="btn-game btn-play px-4 py-2 text-xs shrink-0"
+                      onClick={() => {
+                        setEditingBannerId('')
+                        setBannerUploadInfo('')
+                        setBannerForm({
+                          ...EMPTY_BANNER_FORM,
+                          sortOrder: String(banners.length),
+                        })
+                        bannerFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      }}
+                    >
+                      + Add More Hero Banner
+                    </button>
                   </div>
                   <div className="admin-section-body flush">
                     {!banners.length ? (

@@ -889,6 +889,8 @@ export default function Home() {
                             <button
                               key={`rec-${game.id || game.code || game.slug}`}
                               type="button"
+                              aria-label={game.name}
+                              title={game.name}
                               onClick={() => launchSelectedGame(game)}
                               className="group/card relative flex-none w-[10.5rem] sm:w-[13.5rem] aspect-[16/10] rounded-xl overflow-hidden border border-white/12 bg-[var(--panel)] shadow-lg hover:border-amber-400/60 hover:-translate-y-1 transition-all duration-200 text-left cursor-pointer"
                             >
@@ -904,10 +906,6 @@ export default function Home() {
                                   {game.name}
                                 </div>
                               )}
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80 group-hover/card:opacity-95 transition-opacity" />
-                              <span className="absolute bottom-2 left-2.5 right-2.5 font-display text-xs sm:text-sm font-bold text-white truncate drop-shadow">
-                                {game.name}
-                              </span>
                             </button>
                           ))}
                         </div>

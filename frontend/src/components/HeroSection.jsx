@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { resolveAssetUrl } from '../api'
 import './HeroSection.css'
 import fallbackDesktopBanner from '../assets/royal-ludo-tournament-banner.webp'
@@ -121,7 +121,6 @@ function RibbonPlayContent() {
 export default function HeroSection({ banners = [], loading = false, onPlayFeatured }) {
   const isMobile = useIsMobileViewport()
   const currentDevice = isMobile ? 'mobile' : 'desktop'
-  const trackRef = useRef(null)
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
 
@@ -143,26 +142,15 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
 
   const goTo = useCallback(
     (nextIndex) => {
-      const track = trackRef.current
-      if (!track || slideCount <= 1) return
-      const wrapped = (nextIndex + slideCount) % slideCount
-      const targetEl = track.children[wrapped]
-      if (!targetEl) return
-      setIndex(wrapped)
-      track.scrollTo({
-        left: targetEl.offsetLeft,
-        behavior: 'smooth',
-      })
+      if (slideCount <= 1) return
+      setIndex((nextIndex + slideCount) % slideCount)
     },
     [slideCount],
   )
 
   useEffect(() => {
     setIndex(0)
-    if (trackRef.current) {
-      trackRef.current.scrollLeft = 0
-    }
-  }, [slideCount, currentDevice])
+  }, [slideCount])
 
   useEffect(() => {
     if (slideCount <= 1 || paused) return undefined
@@ -210,7 +198,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
         </div>
       ) : null}
 
-      <div ref={trackRef} className="hero-track" role="group" aria-label="Banner slides">
+      <div className="hero-track" role="group" aria-label="Banner slides">
         {slides.map((slide, i) => {
           const rawUrl =
             currentDevice === 'mobile'
@@ -223,6 +211,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
             rawUrl.endsWith('/royal-ludo-tournament-banner-mobile.webp')
           const imageUrl = isBundledBanner ? localFallback : resolveAssetUrl(rawUrl)
           const altText = slide.title || `Promotional banner ${i + 1}`
+          const isActive = i === index
 
           const mediaContent = imageUrl ? (
             <img
@@ -245,7 +234,8 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
           return (
             <article
               key={slide._id || slide.id || i}
-              className="hero-slide"
+              className={`hero-slide ${isActive ? 'is-active' : ''}`}
+              aria-hidden={!isActive}
               role="group"
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${slideCount}`}

@@ -1,14 +1,56 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
 import { nanoid } from 'nanoid'
 import sharp from 'sharp'
 import { HeroBanner } from '../models/heroBanner.model.js'
 import { GameBanner } from '../models/gameBanner.model.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const BANNERS_UPLOAD_DIR = path.resolve(__dirname, '..', 'uploads', 'banners')
-const GAMES_UPLOAD_DIR = path.resolve(__dirname, '..', 'uploads', 'games')
+const UPLOADS_ROOT = path.resolve(__dirname, '..', 'uploads')
+
+let cachedS3 = null
+function getS3Client() {
+  const bucket = String(process.env.AWS_BUCKET_NAME || '').trim()
+  const region = String(process.env.AWS_REGION || '').trim()
+  const accessKeyId = String(process.env.AWS_ACCESS_KEY_ID || '').trim()
+  const secretAccessKey = String(process.env.AWS_SECRET_ACCESS_KEY || '').trim()
+  if (!bucket || !region || !accessKeyId || !secretAccessKey) return null
+  if (!cachedS3) {
+    cachedS3 = new S3Client({
+      region,
+      credentials: { accessKeyId, secretAccessKey },
+    })
+  }
+  return { client: cachedS3, bucket, region }
+}
+
+async function storeWebpAsset(buffer, folder, filename) {
+  const s3 = getS3Client()
+  if (s3) {
+    const key = `games/${folder}/${filename}`
+    await s3.client.send(
+      new PutObjectCommand({
+        Bucket: s3.bucket,
+        Key: key,
+        Body: buffer,
+        ContentType: 'image/webp',
+        CacheControl: 'public, max-age=31536000, immutable',
+      }),
+    )
+    const cdnBase = String(process.env.AWS_CLOUDFRONT_URL || '')
+      .trim()
+      .replace(/\/+$/, '')
+    if (cdnBase) return `${cdnBase}/${key}`
+    return `https://${s3.bucket}.s3.${s3.region}.amazonaws.com/${key}`
+  }
+
+  const dir = path.join(UPLOADS_ROOT, folder)
+  await fs.mkdir(dir, { recursive: true })
+  await fs.writeFile(path.join(dir, filename), buffer)
+  return `/uploads/${folder}/${filename}`
+}
 
 function normalizeUrl(value) {
   const raw = String(value || '').trim()
@@ -122,10 +164,7 @@ export async function uploadHeroBannerImage(req, res) {
     const maxWidth = deviceType === 'mobile' ? 800 : 1440
     const quality = deviceType === 'mobile' ? 72 : 76
 
-    await fs.mkdir(BANNERS_UPLOAD_DIR, { recursive: true })
-
     const filename = `banner-${nanoid(12)}.webp`
-    const outPath = path.join(BANNERS_UPLOAD_DIR, filename)
 
     const { data, info } = await sharp(req.file.buffer)
       .rotate()
@@ -133,12 +172,12 @@ export async function uploadHeroBannerImage(req, res) {
       .webp({ quality, effort: 6 })
       .toBuffer({ resolveWithObject: true })
 
-    await fs.writeFile(outPath, data)
+    const url = await storeWebpAsset(data, 'banners', filename)
 
     return res.status(201).json({
       success: true,
       data: {
-        url: `/uploads/banners/${filename}`,
+        url,
         sizeBytes: info.size,
         width: info.width,
         height: info.height,
@@ -289,10 +328,8 @@ export async function upsertGameBanner(req, res) {
     let sizeBytes = 0
 
     if (req.file && req.file.buffer) {
-      await fs.mkdir(GAMES_UPLOAD_DIR, { recursive: true })
       const safeId = gameId.replace(/[^A-Z0-9_-]/g, '').toLowerCase() || 'game'
       const filename = `${safeId}-${nanoid(8)}.webp`
-      const outPath = path.join(GAMES_UPLOAD_DIR, filename)
 
       const { data, info } = await sharp(req.file.buffer)
         .rotate()
@@ -300,8 +337,7 @@ export async function upsertGameBanner(req, res) {
         .webp({ quality: 78, effort: 6 })
         .toBuffer({ resolveWithObject: true })
 
-      await fs.writeFile(outPath, data)
-      thumbnailUrl = `/uploads/games/${filename}`
+      thumbnailUrl = await storeWebpAsset(data, 'thumbnail', filename)
       sizeBytes = info.size
     }
 

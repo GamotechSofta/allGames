@@ -7,17 +7,10 @@
 }
 
 .hero-track {
-  display: flex;
-  align-items: center;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  overscroll-behavior-x: contain;
-  touch-action: manipulation;
-  scrollbar-width: none;
-}
-
-.hero-track::-webkit-scrollbar {
-  display: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  position: relative;
 }
 
 .hero-track:focus-visible {
@@ -25,28 +18,40 @@
   outline-offset: -2px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .hero-track {
-    scroll-behavior: smooth;
-  }
-}
-
 .hero-slide {
-  flex: 0 0 100%;
+  grid-area: 1 / 1;
   min-inline-size: 0;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
   position: relative;
   display: block;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 0;
+  transform: scale(1.015);
+  transition:
+    opacity 0.85s ease-in-out,
+    transform 1.1s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 0.85s;
 }
 
-/* Continuous visual looping via CSS order (for 3+ slides) */
-.hero-track.is-loopable > :first-child {
-  order: clamp(0, var(--current) - (var(--children-count, sibling-count()) - 3), 1);
+.hero-slide.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 1;
+  transform: scale(1);
+  transition:
+    opacity 0.85s ease-in-out,
+    transform 1.1s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 0s;
 }
 
-.hero-track.is-loopable > :last-child {
-  order: calc(-1 * clamp(0, 2 - var(--current), 1));
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide,
+  .hero-slide.is-active {
+    transition: none;
+    transform: none;
+  }
 }
 
 .hero-media {
