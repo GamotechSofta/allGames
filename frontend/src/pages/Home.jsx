@@ -39,6 +39,29 @@ function historyKind(row) {
   return String(row?.type || row?.kind || '').toUpperCase()
 }
 
+function inferFallbackCategory(game) {
+  const haystack = `${game?.id || ''} ${game?.code || ''} ${game?.name || ''}`.toLowerCase()
+  if (/teen\s*patti|teenpatti|ak47|muflis|flipper|jhandu/.test(haystack)) return 'Teen Patti'
+  if (/rummy/.test(haystack)) return 'Rummy'
+  if (/poker|holdem|omaha|razz|pineapple|fivecard/.test(haystack)) return 'Poker'
+  if (/crash|aviator|jetx|riksha|bullet|maari|rocket|spaceman|balloon/.test(haystack)) return 'Crash'
+  if (/ludo|snake|chess|carrom|dice|board/.test(haystack)) return 'Board'
+  return 'Other'
+}
+
+function getGameCategoriesList(game) {
+  if (Array.isArray(game?.categories) && game.categories.length) {
+    const clean = game.categories.map((c) => String(c || '').trim()).filter(Boolean)
+    if (clean.length) return clean
+  }
+  const single = String(game?.category || '').trim()
+  if (single) {
+    const split = single.split(',').map((c) => c.trim()).filter(Boolean)
+    if (split.length) return split
+  }
+  return [inferFallbackCategory(game)]
+}
+
 function computeVipTier(txCount) {
   if (txCount >= 100) return { name: 'Platinum VIP', next: 'Max Tier', pct: 100 }
   if (txCount >= 40) return { name: 'Gold VIP', next: `${100 - txCount} bets to Platinum`, pct: Math.min(100, Math.round(((txCount - 40) / 60) * 100)) }
@@ -254,6 +277,7 @@ export default function Home() {
   const [toastMessage, setToastMessage] = useState('')
   const [copiedId, setCopiedId] = useState('')
   const [historyFilter, setHistoryFilter] = useState('all')
+  const [activeCategory, setActiveCategory] = useState('all')
   const recTrackRef = useRef(null)
   const gamesGridRef = useRef(null)
 
@@ -401,6 +425,19 @@ export default function Home() {
   const ludoGame = useMemo(() => {
     const active = (Array.isArray(games) ? games : []).filter((g) => g && !g.maintenanceMode)
     return active.find((g) => /ludo/i.test(`${g.name || ''} ${g.code || ''} ${g.id || ''} ${g.slug || ''}`)) || null
+  }, [games])
+
+  const lobbyCategories = useMemo(() => {
+    const map = new Map()
+    for (const game of Array.isArray(games) ? games : []) {
+      if (!game) continue
+      for (const label of getGameCategoriesList(game)) {
+        const key = label.toLowerCase()
+        if (!map.has(key)) map.set(key, { id: key, label })
+      }
+    }
+    if (!map.size) return []
+    return [{ id: 'all', label: 'All Games' }, ...map.values()]
   }, [games])
 
   if (loading) {
@@ -644,10 +681,23 @@ export default function Home() {
             </Link>
           </div>
           <div className="mobile-topbar-right">
-            <div className="chip chip-compact px-2 py-0.5">
-              <p className="font-display text-[0.68rem] font-bold tracking-wide text-emerald-400">
-                ₹{Number(user.balance ?? 0).toLocaleString('en-IN')}
-              </p>
+            <div className="mobile-wallet-pill">
+              <button
+                type="button"
+                onClick={() => selectTab('wallet')}
+                className="font-display text-xs font-extrabold tracking-wide text-amber-300"
+              >
+                ₹ {Number(user.balance ?? 0).toLocaleString('en-IN')}
+              </button>
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={refreshing}
+                aria-label="Refresh Balance"
+                className="text-white/70 hover:text-white p-0.5"
+              >
+                <IconRefresh spinning={refreshing} className="w-3.5 h-3.5" />
+              </button>
             </div>
             <button
               type="button"
@@ -666,10 +716,10 @@ export default function Home() {
             <button
               type="button"
               onClick={() => selectTab('wallet')}
-              className="flex items-center gap-2 text-xs font-semibold text-white/90 hover:text-white transition-colors"
+              className="flex items-center gap-2 pr-1 text-xs font-semibold text-slate-200 hover:text-white transition-colors cursor-pointer"
               title="View Profile"
             >
-              <span className="w-5 h-5 rounded-full bg-white/15 grid place-items-center text-[0.6rem] font-bold">
+              <span className="floating-avatar-badge">
                 {userInitials(user.username)}
               </span>
               <span className="max-w-[7rem] truncate">{user.username || 'Player'}</span>
@@ -680,10 +730,10 @@ export default function Home() {
             <button
               type="button"
               onClick={() => selectTab('wallet')}
-              className="flex items-center gap-1.5 font-display text-sm font-extrabold tracking-wide text-amber-300 hover:text-amber-200 transition-colors"
+              className="flex items-center gap-1.5 font-display text-sm font-bold tracking-wide text-amber-200 hover:text-amber-100 transition-colors cursor-pointer tabular-nums"
               title="Wallet Balance"
             >
-              <span>₹ {Number(user.balance ?? 0).toLocaleString('en-IN')}</span>
+              <span>₹{Number(user.balance ?? 0).toLocaleString('en-IN')}</span>
             </button>
 
             <button
@@ -692,7 +742,7 @@ export default function Home() {
               disabled={refreshing}
               title="Refresh Balance"
               aria-label="Refresh Balance"
-              className="ml-0.5 p-1 rounded-full text-white/75 hover:text-white hover:bg-white/10 transition-colors"
+              className="floating-refresh-btn"
             >
               <IconRefresh spinning={refreshing} className="w-3.5 h-3.5" />
             </button>
@@ -724,18 +774,40 @@ export default function Home() {
                 <div className="lobby-inner space-y-6">
                   {recommendedGames.length > 0 ? (
                     <section className="relative z-10 -mt-10 sm:-mt-14" aria-label="Recommended Games">
-                      <div className="flex items-center justify-between gap-3 mb-3">
-                        <h2 className="font-display text-base sm:text-xl font-extrabold tracking-wide text-white m-0 drop-shadow">
+                      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-4 mb-3.5">
+                        <h2 className="font-display text-base sm:text-xl font-extrabold tracking-wide text-white m-0 drop-shadow shrink-0">
                           Recommended Games
                         </h2>
-                        <button
-                          type="button"
-                          onClick={jumpToGamesSection}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 backdrop-blur-md px-3 py-1 text-xs font-bold text-white/90 hover:bg-white/15 transition-colors"
-                        >
-                          <span>{games.length}</span>
-                          <span aria-hidden="true">&gt;</span>
-                        </button>
+
+                        {lobbyCategories.length > 0 ? (
+                          <div
+                            className="games-category-bar lg:justify-end ml-auto min-w-0 max-w-full"
+                            role="tablist"
+                            aria-label="Game categories"
+                          >
+                            {lobbyCategories.map((cat) => {
+                              const isActive = activeCategory === cat.id
+                              return (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={isActive}
+                                  className={`games-cat-pill ${isActive ? 'is-active' : ''}`}
+                                  onClick={() => {
+                                    setActiveCategory(cat.id)
+                                    gamesGridRef.current?.scrollIntoView({
+                                      behavior: 'smooth',
+                                      block: 'nearest',
+                                    })
+                                  }}
+                                >
+                                  <span>{cat.label}</span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        ) : null}
                       </div>
 
                       <div className="relative group">
@@ -824,6 +896,9 @@ export default function Home() {
                       error={gamesError}
                       onRetry={loadGames}
                       onPlay={launchSelectedGame}
+                      activeCategory={activeCategory}
+                      onCategoryChange={setActiveCategory}
+                      hideCategoryBar={recommendedGames.length > 0}
                     />
                   </div>
                 </div>

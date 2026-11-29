@@ -39,16 +39,82 @@ function useIsMobileViewport() {
   return isMobile
 }
 
-function IconLudoDice() {
+function IconStarAccent() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="4" fill="rgba(251, 191, 36, 0.16)" stroke="#fbbf24" />
-      <circle cx="8.5" cy="8.5" r="1.25" fill="#fef08a" stroke="none" />
-      <circle cx="15.5" cy="8.5" r="1.25" fill="#fef08a" stroke="none" />
-      <circle cx="12" cy="12" r="1.25" fill="#fef08a" stroke="none" />
-      <circle cx="8.5" cy="15.5" r="1.25" fill="#fef08a" stroke="none" />
-      <circle cx="15.5" cy="15.5" r="1.25" fill="#fef08a" stroke="none" />
+    <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <linearGradient id="ludoStarSilver" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="55%" stopColor="#e2e8f0" />
+          <stop offset="100%" stopColor="#94a3b8" />
+        </linearGradient>
+      </defs>
+      <polygon
+        fill="url(#ludoStarSilver)"
+        points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+      />
     </svg>
+  )
+}
+
+function RibbonPlayContent() {
+  return (
+    <>
+      <svg
+        className="hero-ribbon-svg"
+        viewBox="0 0 260 56"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="ribbonNavy" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#06122b" />
+            <stop offset="22%" stopColor="#0f2b61" />
+            <stop offset="50%" stopColor="#1b4691" />
+            <stop offset="78%" stopColor="#0f2b61" />
+            <stop offset="100%" stopColor="#06122b" />
+          </linearGradient>
+          <linearGradient id="ribbonTail" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#071530" />
+            <stop offset="100%" stopColor="#030a18" />
+          </linearGradient>
+          <linearGradient id="ribbonGold" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#b45309" />
+            <stop offset="25%" stopColor="#fbbf24" />
+            <stop offset="50%" stopColor="#fef08a" />
+            <stop offset="75%" stopColor="#fbbf24" />
+            <stop offset="100%" stopColor="#b45309" />
+          </linearGradient>
+        </defs>
+        {/* Left & Right Folded Ribbon Tails */}
+        <polygon points="24,14 2,18 10,33 2,48 28,45" fill="url(#ribbonTail)" stroke="url(#ribbonGold)" strokeWidth="1.4" />
+        <polygon points="236,14 258,18 250,33 258,48 232,45" fill="url(#ribbonTail)" stroke="url(#ribbonGold)" strokeWidth="1.4" />
+        {/* Fold Shadows */}
+        <polygon points="24,14 30,45 20,45" fill="#020610" opacity="0.75" />
+        <polygon points="236,14 230,45 240,45" fill="#020610" opacity="0.75" />
+        {/* Main Curved Ribbon Body */}
+        <path
+          d="M 22,11 Q 130,3 238,11 L 234,46 Q 130,38 26,46 Z"
+          fill="url(#ribbonNavy)"
+          stroke="url(#ribbonGold)"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        {/* Subtle Top Inner Specular Line */}
+        <path
+          d="M 27,14 Q 130,6.5 233,14"
+          fill="none"
+          stroke="#fef08a"
+          strokeWidth="0.75"
+          opacity="0.55"
+        />
+      </svg>
+      <span className="hero-ribbon-label">
+        <IconStarAccent />
+        <span>Play Now</span>
+        <IconStarAccent />
+      </span>
+    </>
   )
 }
 
@@ -155,7 +221,12 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
             currentDevice === 'mobile'
               ? slide.mobileImage || slide.image || ''
               : slide.image || slide.mobileImage || ''
-          const imageUrl = slide.isLocalFallback ? rawUrl : resolveAssetUrl(rawUrl)
+          const localFallback = currentDevice === 'mobile' ? fallbackMobileBanner : fallbackDesktopBanner
+          const isBundledBanner =
+            slide.isLocalFallback ||
+            rawUrl.endsWith('/royal-ludo-tournament-banner.webp') ||
+            rawUrl.endsWith('/royal-ludo-tournament-banner-mobile.webp')
+          const imageUrl = isBundledBanner ? localFallback : resolveAssetUrl(rawUrl)
           const altText = slide.title || `Promotional banner ${i + 1}`
 
           const mediaContent = imageUrl ? (
@@ -166,6 +237,11 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
               fetchPriority={i === 0 ? 'high' : 'low'}
               loading={i === 0 ? undefined : 'lazy'}
               decoding="async"
+              onError={(e) => {
+                if (e.currentTarget.src !== localFallback) {
+                  e.currentTarget.src = localFallback
+                }
+              }}
             />
           ) : (
             <div className="hero-image hero-image-fallback" role="img" aria-label={altText} />
@@ -203,8 +279,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
                         rel="noopener noreferrer"
                         className="hero-play-btn"
                       >
-                        <IconLudoDice />
-                        <span>Play Now</span>
+                        <RibbonPlayContent />
                       </a>
                     ) : (
                       <button
@@ -212,8 +287,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
                         className="hero-play-btn"
                         onClick={() => onPlayFeatured(slide)}
                       >
-                        <IconLudoDice />
-                        <span>Play Now</span>
+                        <RibbonPlayContent />
                       </button>
                     )}
                   </div>

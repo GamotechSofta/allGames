@@ -138,8 +138,19 @@ function CategoryIcon({ id }) {
   )
 }
 
-export default function GamesGrid({ games = [], loading = false, error = '', onRetry, onPlay }) {
-  const [activeCategory, setActiveCategory] = useState('all')
+export default function GamesGrid({
+  games = [],
+  loading = false,
+  error = '',
+  onRetry,
+  onPlay,
+  activeCategory: controlledCategory,
+  onCategoryChange,
+  hideCategoryBar = false,
+}) {
+  const [internalCategory, setInternalCategory] = useState('all')
+  const activeCategory = controlledCategory !== undefined ? controlledCategory : internalCategory
+  const setActiveCategory = onCategoryChange || setInternalCategory
   const [query, setQuery] = useState('')
   const [favs, setFavs] = useState(loadFavs)
 
@@ -230,25 +241,27 @@ export default function GamesGrid({ games = [], loading = false, error = '', onR
   return (
     <section className="games-section" aria-label="Games">
       {!loading && !error && categories.length > 0 ? (
-        <div className="games-toolbar">
-          <div className="games-category-bar" role="tablist" aria-label="Game categories">
-            {categories.map((cat) => {
-              const isActive = selectedCategory === cat.id
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  className={`games-cat-pill ${isActive ? 'is-active' : ''}`}
-                  onClick={() => setActiveCategory(cat.id)}
-                >
-                  <CategoryIcon id={cat.id} />
-                  <span>{cat.label}</span>
-                </button>
-              )
-            })}
-          </div>
+        <div className={`games-toolbar ${hideCategoryBar ? 'justify-end border-b-0' : ''}`}>
+          {!hideCategoryBar ? (
+            <div className="games-category-bar" role="tablist" aria-label="Game categories">
+              {categories.map((cat) => {
+                const isActive = selectedCategory === cat.id
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`games-cat-pill ${isActive ? 'is-active' : ''}`}
+                    onClick={() => setActiveCategory(cat.id)}
+                  >
+                    <CategoryIcon id={cat.id} />
+                    <span>{cat.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
 
           <div className="games-search-wrap">
             <IconSearch />

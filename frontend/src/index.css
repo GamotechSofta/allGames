@@ -505,19 +505,56 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.45rem 0.95rem;
+  padding: 0.38rem 0.45rem 0.38rem 0.45rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(10, 14, 20, 0.72);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-  color: #fff;
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(8, 12, 22, 0.94) 100%);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.55),
+    0 0 20px rgba(251, 191, 36, 0.1),
+    inset 0 1px 0 rgba(254, 240, 138, 0.22);
+  color: #f8fafc;
+}
+
+.floating-avatar-badge {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.25) 0%, rgba(15, 23, 42, 0.92) 100%);
+  color: #fde68a;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.floating-refresh-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.floating-refresh-btn:hover {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fde68a;
 }
 
 .floating-pill-divider {
   width: 1px;
-  height: 1.1rem;
-  background: rgba(255, 255, 255, 0.18);
+  height: 1.05rem;
+  background: linear-gradient(180deg, transparent 0%, rgba(251, 191, 36, 0.35) 50%, transparent 100%);
 }
 
 .dash-body:not(.dash-body-lobby) {
@@ -1371,37 +1408,56 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.6rem;
-    padding: 0.45rem 0.75rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--panel);
-    position: sticky;
+    gap: 0.65rem;
+    padding: 0.65rem 0.85rem 1.25rem;
+    border-bottom: 0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.25) 60%, transparent 100%);
+    box-shadow: none;
+    position: fixed;
     top: 0;
+    left: 0;
+    right: 0;
     z-index: 40;
   }
 
   .mobile-topbar-right {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     margin-left: auto;
     flex-shrink: 0;
+  }
+
+  .mobile-wallet-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.32rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid rgba(251, 191, 36, 0.32);
+    background: linear-gradient(180deg, rgba(22, 31, 52, 0.9) 0%, rgba(12, 18, 32, 0.95) 100%);
+    box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.15), 0 4px 12px rgba(0, 0, 0, 0.35);
   }
 
   .hamburger-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.15rem;
-    height: 2.15rem;
+    width: 2.25rem;
+    height: 2.25rem;
     padding: 0;
-    border: 1px solid #333333;
-    border-radius: 8px;
-    background: var(--panel-2);
-    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #f8fafc;
     cursor: pointer;
     flex-shrink: 0;
-    box-shadow: none;
+    transition: border-color 0.18s ease, background 0.18s ease;
+  }
+
+  .hamburger-btn:hover {
+    border-color: rgba(251, 191, 36, 0.45);
+    background: rgba(251, 191, 36, 0.1);
   }
 
   .hamburger-btn:active {
@@ -2198,13 +2254,13 @@ body {
   }
 
   .dock-item:hover {
-    color: #34d399;
+    color: #fde68a;
   }
 
   .dock-item.is-active {
-    color: #6ee7b7;
-    background: rgba(16, 185, 129, 0.16);
-    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.35);
     flex-direction: row;
     padding: 0.5rem 1rem;
   }
