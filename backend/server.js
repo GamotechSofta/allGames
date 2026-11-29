@@ -244,14 +244,6 @@ app.get('/api/v1/wallet/history', authRequired, async (req, res) => {
   }
 })
 
-app.use(
-  '/uploads',
-  express.static('uploads', {
-    maxAge: '365d',
-    immutable: true,
-  }),
-)
-
 app.use('/api/admin', adminRoutes)
 app.use('/api/v1/admin', adminRoutes)
 app.use('/api/wallet', walletRoutes)

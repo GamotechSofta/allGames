@@ -39,10 +39,15 @@ function useIsMobileViewport() {
   return isMobile
 }
 
-function IconPlayTriangle() {
+function IconLudoDice() {
   return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <polygon points="6 4 20 12 6 20 6 4" />
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="4" fill="rgba(251, 191, 36, 0.16)" stroke="#fbbf24" />
+      <circle cx="8.5" cy="8.5" r="1.25" fill="#fef08a" stroke="none" />
+      <circle cx="15.5" cy="8.5" r="1.25" fill="#fef08a" stroke="none" />
+      <circle cx="12" cy="12" r="1.25" fill="#fef08a" stroke="none" />
+      <circle cx="8.5" cy="15.5" r="1.25" fill="#fef08a" stroke="none" />
+      <circle cx="15.5" cy="15.5" r="1.25" fill="#fef08a" stroke="none" />
     </svg>
   )
 }
@@ -198,7 +203,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
                         rel="noopener noreferrer"
                         className="hero-play-btn"
                       >
-                        <IconPlayTriangle />
+                        <IconLudoDice />
                         <span>Play Now</span>
                       </a>
                     ) : (
@@ -207,7 +212,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
                         className="hero-play-btn"
                         onClick={() => onPlayFeatured(slide)}
                       >
-                        <IconPlayTriangle />
+                        <IconLudoDice />
                         <span>Play Now</span>
                       </button>
                     )}
