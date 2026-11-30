@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { fetchHistory, fetchHeroBanners, fetchGames, resolveAssetUrl } from '../api'
@@ -239,6 +239,26 @@ function IconChevronLeft() {
   )
 }
 
+function IconRoyalArrow({ direction = 'right' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`w-3.5 h-3.5 ${direction === 'left' ? 'rotate-180' : ''}`}
+      aria-hidden="true"
+    >
+      <path
+        d="M5 12h12.5m0 0-4.5-4.5M17.5 12 13 16.5"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="4.5" cy="12" r="1.3" fill="currentColor" />
+    </svg>
+  )
+}
+
 function IconSettings() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -307,6 +327,7 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState('all')
   const [allGamesQuery, setAllGamesQuery] = useState('')
   const recTrackRef = useRef(null)
+  const [recScrollState, setRecScrollState] = useState({ canLeft: false, canRight: false })
   const gamesGridRef = useRef(null)
 
   const userId = user?.id || user?.playerId
@@ -403,10 +424,10 @@ export default function Home() {
 
   useEffect(() => {
     if (!userId) return
-    refreshBalance().catch(() => {})
+    refreshBalance().catch(() => { })
     fetchHistory(40)
       .then((res) => setHistory(res.data?.feed || res.data?.transactions || []))
-      .catch(() => {})
+      .catch(() => { })
     setBannersLoading(true)
     fetchHeroBanners()
       .then((res) => setBanners(res.data || []))
@@ -437,7 +458,7 @@ export default function Home() {
   useEffect(() => {
     if (!userId) return undefined
     const onFocus = () => {
-      refreshBalance().catch(() => {})
+      refreshBalance().catch(() => { })
     }
     const onVisible = () => {
       if (document.visibilityState === 'visible') onFocus()
@@ -464,16 +485,17 @@ export default function Home() {
     if (active.length <= 1) return active
 
     const matchers = [
-      /indian\s*diva|indiandiva/i,
+      /runaway|run\s*away|runway/i,
       /point[s]?\s*rummy|rummy\s*point/i,
       /omaha/i,
+      /ludo/i,
       /5\s*card[s]?|five\s*card[s]?|fivecard/i,
+      /indian\s*diva|indiandiva/i,
       /pineapple/i,
       /ak\s*47|ak47/i,
-      /texas|hold\s*'?em|holdem/i,
+      /teen\s*patti\s*classic|teenpatti\s*classic|classic\s*teen\s*patti/i,
       /bullet\s*rani|bulletrani/i,
       /maari/i,
-      /runaway|run\s*away/i,
     ]
 
     const picked = []
@@ -526,6 +548,26 @@ export default function Home() {
     }
     return Array.from(map.values())
   }, [games])
+
+  const updateRecScrollState = useCallback(() => {
+    const el = recTrackRef.current
+    if (!el) return
+    const canLeft = el.scrollLeft > 4
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+    setRecScrollState((prev) =>
+      prev.canLeft === canLeft && prev.canRight === canRight ? prev : { canLeft, canRight },
+    )
+  }, [])
+
+  useEffect(() => {
+    if (loading || !user || tab !== 'lobby') return undefined
+    const raf = requestAnimationFrame(updateRecScrollState)
+    window.addEventListener('resize', updateRecScrollState)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', updateRecScrollState)
+    }
+  }, [loading, user, tab, recommendedGames, updateRecScrollState])
 
   if (loading) {
     return (
@@ -595,9 +637,8 @@ export default function Home() {
 
   return (
     <div
-      className={`dash text-[var(--text)] ${menuOpen ? 'menu-open' : ''} ${
-        sidebarExpanded ? 'sidebar-expanded' : ''
-      }`}
+      className={`dash text-[var(--text)] ${menuOpen ? 'menu-open' : ''} ${sidebarExpanded ? 'sidebar-expanded' : ''
+        }`}
     >
       {toastMessage ? (
         <div className="toast-bubble" role="status">
@@ -633,9 +674,8 @@ export default function Home() {
             className="inline-flex items-center gap-2.5 bg-transparent border-0 p-0 cursor-pointer"
           >
             <span
-              className={`font-display text-sm font-extrabold tracking-widest text-white ${
-                sidebarExpanded ? 'inline' : 'inline md:hidden'
-              }`}
+              className={`font-display text-sm font-extrabold tracking-widest text-white ${sidebarExpanded ? 'inline' : 'inline md:hidden'
+                }`}
             >
               123GAMES
             </span>
@@ -960,17 +1000,22 @@ export default function Home() {
                       </div>
 
                       <div className="relative group">
-                        <button
-                          type="button"
-                          onClick={() => scrollRecommended(-1)}
-                          aria-label="Scroll recommended left"
-                          className="hidden sm:grid place-items-center absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/70 border border-white/15 text-white hover:bg-black/90 transition-all opacity-80 group-hover:opacity-100"
-                        >
-                          <IconChevronLeft />
-                        </button>
+                        {recScrollState.canLeft ? (
+                          <button
+                            type="button"
+                            onClick={() => scrollRecommended(-1)}
+                            aria-label="Scroll recommended left"
+                            className="hidden sm:grid place-items-center absolute -left-3.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-[9px] rotate-45 border border-amber-400/45 bg-gradient-to-br from-[#1c2538] via-[#101624] to-[#080b12] text-amber-200 shadow-[inset_0_1px_0_rgba(254,240,138,0.28),0_6px_18px_rgba(0,0,0,0.8)] hover:border-amber-300/85 hover:text-amber-100 hover:shadow-[inset_0_1px_0_rgba(254,240,138,0.45),0_0_20px_rgba(251,191,36,0.32)] transition-all duration-200 cursor-pointer"
+                          >
+                            <span className="-rotate-45 grid place-items-center">
+                              <IconRoyalArrow direction="left" />
+                            </span>
+                          </button>
+                        ) : null}
 
                         <div
                           ref={recTrackRef}
+                          onScroll={updateRecScrollState}
                           className="flex gap-3 overflow-x-auto pb-2 pr-2 scroll-smooth"
                           style={{ scrollbarWidth: 'none' }}
                         >
@@ -1007,14 +1052,18 @@ export default function Home() {
                           ))}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => scrollRecommended(1)}
-                          aria-label="Scroll recommended right"
-                          className="hidden sm:grid place-items-center absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/70 border border-white/15 text-white hover:bg-black/90 transition-all opacity-80 group-hover:opacity-100"
-                        >
-                          <IconChevronRight />
-                        </button>
+                        {recScrollState.canRight ? (
+                          <button
+                            type="button"
+                            onClick={() => scrollRecommended(1)}
+                            aria-label="Scroll recommended right"
+                            className="hidden sm:grid place-items-center absolute -right-3.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-[9px] rotate-45 border border-amber-400/45 bg-gradient-to-br from-[#1c2538] via-[#101624] to-[#080b12] text-amber-200 shadow-[inset_0_1px_0_rgba(254,240,138,0.28),0_6px_18px_rgba(0,0,0,0.8)] hover:border-amber-300/85 hover:text-amber-100 hover:shadow-[inset_0_1px_0_rgba(254,240,138,0.45),0_0_20px_rgba(251,191,36,0.32)] transition-all duration-200 cursor-pointer"
+                          >
+                            <span className="-rotate-45 grid place-items-center">
+                              <IconRoyalArrow direction="right" />
+                            </span>
+                          </button>
+                        ) : null}
                       </div>
                     </section>
                   ) : null}
@@ -1127,8 +1176,8 @@ export default function Home() {
                     const q = allGamesQuery.trim().toLowerCase()
                     const visibleGames = q
                       ? group.games.filter((g) =>
-                          `${g.name || ''} ${g.code || ''}`.toLowerCase().includes(q),
-                        )
+                        `${g.name || ''} ${g.code || ''}`.toLowerCase().includes(q),
+                      )
                       : group.games
                     if (!visibleGames.length) return null
                     return (
@@ -1311,9 +1360,8 @@ export default function Home() {
                           </div>
                           <div className="history-meta text-right">
                             <p
-                              className={`font-display text-sm font-bold ${
-                                isDebit ? 'text-[#fda4af]' : 'text-[var(--lime)]'
-                              }`}
+                              className={`font-display text-sm font-bold ${isDebit ? 'text-[#fda4af]' : 'text-[var(--lime)]'
+                                }`}
                             >
                               {isDebit ? '−' : '+'}₹{amount.toLocaleString('en-IN')}
                             </p>

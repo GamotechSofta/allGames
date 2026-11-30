@@ -8,6 +8,7 @@ export function isTournamentGame(game) {
   if (!game) return false
   const cats = Array.isArray(game.categories) ? game.categories.join(' ') : game.category || ''
   const haystack = `${game.name || ''} ${game.code || ''} ${game.id || ''} ${game.slug || ''} ${cats}`
+  if (/pool\s*rummy|poolrummy/i.test(haystack)) return false
   return /poker|hold\s*'?em|holdem|omaha|razz|pineapple|fivecard|5\s*card|ludo|rummy/i.test(haystack)
 }
 
