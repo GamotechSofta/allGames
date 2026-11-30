@@ -9,7 +9,9 @@ export function isTournamentGame(game) {
   const cats = Array.isArray(game.categories) ? game.categories.join(' ') : game.category || ''
   const haystack = `${game.name || ''} ${game.code || ''} ${game.id || ''} ${game.slug || ''} ${cats}`
   if (/pool\s*rummy|poolrummy/i.test(haystack)) return false
-  return /poker|hold\s*'?em|holdem|omaha|razz|pineapple|fivecard|5\s*card|ludo|rummy/i.test(haystack)
+  return /poker|hold\s*'?em|holdem|omaha|razz|pineapple|fivecard|5\s*card|ludo|rummy|teen\s*patti|teenpatti|ak\s*47|ak47|muflis|flipper|zandu|jhandu/i.test(
+    haystack,
+  )
 }
 
 export function TournamentBadge() {
