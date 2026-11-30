@@ -135,7 +135,26 @@ function RibbonPlayContent() {
   )
 }
 
-export default function HeroSection({ banners = [], loading = false, onPlayFeatured }) {
+function resolveSlideImage(slide, currentDevice) {
+  if (!slide) return ''
+  const rawUrl =
+    currentDevice === 'mobile'
+      ? slide.mobileImage || slide.image || ''
+      : slide.image || slide.mobileImage || ''
+  const localFallback = currentDevice === 'mobile' ? fallbackMobileBanner : fallbackDesktopBanner
+  const isBundledBanner =
+    slide.isLocalFallback ||
+    rawUrl.endsWith('/royal-ludo-tournament-banner.webp') ||
+    rawUrl.endsWith('/royal-ludo-tournament-banner-mobile.webp')
+  return isBundledBanner ? localFallback : resolveAssetUrl(rawUrl)
+}
+
+export default function HeroSection({
+  banners = [],
+  loading = false,
+  onPlayFeatured,
+  onActiveBannerChange,
+}) {
   const isMobile = useIsMobileViewport()
   const currentDevice = isMobile ? 'mobile' : 'desktop'
   const [index, setIndex] = useState(0)
@@ -179,6 +198,12 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
     return () => clearTimeout(timer)
   }, [slideCount, index, isPaused, goTo])
 
+  useEffect(() => {
+    if (typeof onActiveBannerChange !== 'function') return
+    const activeSlide = slides[index] || slides[0]
+    onActiveBannerChange(resolveSlideImage(activeSlide, currentDevice))
+  }, [slides, index, currentDevice, onActiveBannerChange])
+
   if (loading && (!Array.isArray(banners) || banners.length === 0)) {
     return (
       <section className="hero-section" aria-busy="true" aria-label="Loading promotions">
@@ -209,7 +234,7 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
           </button>
           <button
             type="button"
-            className={`hero-ctrl-btn ${manualPaused ? 'is-paused' : ''}`}
+            className={`hero-ctrl-btn hero-ctrl-btn-center ${manualPaused ? 'is-paused' : ''}`}
             aria-label={manualPaused ? 'Resume slideshow' : 'Pause slideshow'}
             title={manualPaused ? 'Resume slideshow' : 'Pause slideshow'}
             onClick={() => setManualPaused((v) => !v)}
@@ -230,16 +255,8 @@ export default function HeroSection({ banners = [], loading = false, onPlayFeatu
 
       <div className="hero-track" role="group" aria-label="Banner slides">
         {slides.map((slide, i) => {
-          const rawUrl =
-            currentDevice === 'mobile'
-              ? slide.mobileImage || slide.image || ''
-              : slide.image || slide.mobileImage || ''
           const localFallback = currentDevice === 'mobile' ? fallbackMobileBanner : fallbackDesktopBanner
-          const isBundledBanner =
-            slide.isLocalFallback ||
-            rawUrl.endsWith('/royal-ludo-tournament-banner.webp') ||
-            rawUrl.endsWith('/royal-ludo-tournament-banner-mobile.webp')
-          const imageUrl = isBundledBanner ? localFallback : resolveAssetUrl(rawUrl)
+          const imageUrl = resolveSlideImage(slide, currentDevice)
           const altText = slide.title || `Promotional banner ${i + 1}`
           const isActive = i === index
           const isFirstBanner = i === 0

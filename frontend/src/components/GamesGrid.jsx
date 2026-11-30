@@ -4,6 +4,63 @@ import './GamesGrid.css'
 
 const FAV_KEY = 'allgames_favs'
 
+export function isTournamentGame(game) {
+  if (!game) return false
+  const cats = Array.isArray(game.categories) ? game.categories.join(' ') : game.category || ''
+  const haystack = `${game.name || ''} ${game.code || ''} ${game.id || ''} ${game.slug || ''} ${cats}`
+  return /poker|hold\s*'?em|holdem|omaha|razz|pineapple|fivecard|5\s*card|ludo|rummy/i.test(haystack)
+}
+
+export function TournamentBadge() {
+  return (
+    <span className="tournament-badge" aria-label="Tournaments">
+      <svg
+        className="tournament-badge-svg"
+        viewBox="0 0 180 31"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="tournRoyalRed" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#580910" />
+            <stop offset="22%" stopColor="#991b1b" />
+            <stop offset="52%" stopColor="#c81e2b" />
+            <stop offset="82%" stopColor="#88131d" />
+            <stop offset="100%" stopColor="#3b0509" />
+          </linearGradient>
+          <linearGradient id="tournTailRed" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#6b0f16" />
+            <stop offset="100%" stopColor="#3b070b" />
+          </linearGradient>
+          <linearGradient id="tournGoldTrim" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#b45309" />
+            <stop offset="25%" stopColor="#fbbf24" />
+            <stop offset="50%" stopColor="#fef08a" />
+            <stop offset="78%" stopColor="#fbbf24" />
+            <stop offset="100%" stopColor="#92400e" />
+          </linearGradient>
+        </defs>
+        <polygon points="18,6 2,9 8,19 2,28 22,26" fill="url(#tournTailRed)" stroke="url(#tournGoldTrim)" strokeWidth="1.2" />
+        <polygon points="18,6 22,26 15,26" fill="#230306" opacity="0.8" />
+        <path
+          d="M 16,1 L 169,1 C 175,1 178,6 178,14 C 178,22 175,27 169,27 L 16,27 C 14,27 14,1 16,1 Z"
+          fill="url(#tournRoyalRed)"
+          stroke="url(#tournGoldTrim)"
+          strokeWidth="1.5"
+        />
+        <line x1="20" y1="4" x2="170" y2="4" stroke="#fef08a" strokeOpacity="0.4" strokeWidth="0.7" />
+        <line x1="20" y1="24" x2="170" y2="24" stroke="#f59e0b" strokeOpacity="0.35" strokeWidth="0.7" />
+      </svg>
+      <span className="tournament-badge-text">
+        <span className="tournament-badge-star" aria-hidden="true">★</span>
+        <span>TOURNAMENTS</span>
+        <span className="tournament-badge-star" aria-hidden="true">★</span>
+      </span>
+      <span className="tournament-badge-sheen" aria-hidden="true" />
+    </span>
+  )
+}
+
 function loadFavs() {
   try {
     const raw = localStorage.getItem(FAV_KEY)
@@ -383,6 +440,7 @@ export default function GamesGrid({
                     {cardBody}
                   </div>
                 )}
+                {isTournamentGame(game) ? <TournamentBadge /> : null}
               </article>
             )
           })}

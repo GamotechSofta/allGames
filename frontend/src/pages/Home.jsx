@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { useAuth } from '../AuthContext'
 import { fetchHistory, fetchHeroBanners, fetchGames, resolveAssetUrl } from '../api'
 import HeroSection from '../components/HeroSection'
-import GamesGrid from '../components/GamesGrid'
+import GamesGrid, { isTournamentGame, TournamentBadge } from '../components/GamesGrid'
 import siteLogo from '../assets/logo-123games.png'
 
 function shortId(id) {
@@ -69,13 +69,30 @@ function computeVipTier(txCount) {
   return { name: 'Bronze Member', next: `${10 - txCount} bets to Silver`, pct: Math.max(10, Math.round((txCount / 10) * 100)) }
 }
 
+function makePlayerAvatar({ bg1, bg2, skin, hair, shirt, variant = 0 }) {
+  const hairPath =
+    variant % 3 === 0
+      ? 'M12 18c0-6 5-10 10-10s10 4 10 10v2H12v-2z'
+      : variant % 3 === 1
+        ? 'M11 21c0-8 4.5-13 11-13s11 5 11 13c-2-3-5-4-11-4s-9 1-11 4z'
+        : 'M12 20c0-7 4-11 10-11 5 0 9 3 10 8-2-2-5-3-9-3-5 0-8 2-11 6z'
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="44" height="44" rx="22" fill="url(#g)"/><path d="M9 44c1.5-8 6.5-12 13-12s11.5 4 13 12z" fill="${shirt}"/><circle cx="22" cy="20" r="8" fill="${skin}"/><path d="${hairPath}" fill="${hair}"/></svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
+
 const LIVE_WINNER_SEEDS = [
-  { id: 'w1', player: 'Arjun***', game: 'Aviator', mult: '14.8x', amount: 14800 },
-  { id: 'w2', player: 'Rohan***', game: 'Teen Patti', mult: '4.2x', amount: 9250 },
-  { id: 'w3', player: 'Karan***', game: 'JetX', mult: '22.4x', amount: 22400 },
-  { id: 'w4', player: 'Priya***', game: 'Poker Holdem', mult: '3.5x', amount: 6750 },
-  { id: 'w5', player: 'Vikram***', game: 'Crash', mult: '18.5x', amount: 18500 },
-  { id: 'w6', player: 'Neha***', game: 'Rummy', mult: '2.7x', amount: 5400 },
+  { id: 'w1', player: 'Arjun***', game: 'Point Rummy', mult: '14.8x', amount: 14800, avatar: makePlayerAvatar({ bg1: '#1e293b', bg2: '#0f172a', skin: '#e8b89a', hair: '#1c1917', shirt: '#d97706', variant: 0 }) },
+  { id: 'w2', player: 'Rohan***', game: 'Teen Patti AK47', mult: '4.2x', amount: 9250, avatar: makePlayerAvatar({ bg1: '#312e81', bg2: '#1e1b4b', skin: '#d49e7a', hair: '#292524', shirt: '#0ea5e9', variant: 2 }) },
+  { id: 'w3', player: 'Karan***', game: 'Omaha Poker', mult: '22.4x', amount: 22400, avatar: makePlayerAvatar({ bg1: '#064e3b', bg2: '#022c22', skin: '#f1c7aa', hair: '#0f172a', shirt: '#10b981', variant: 0 }) },
+  { id: 'w4', player: 'Priya***', game: 'Pineapple Poker', mult: '3.5x', amount: 6750, avatar: makePlayerAvatar({ bg1: '#4c1d95', bg2: '#2e1065', skin: '#e6b292', hair: '#1e1b4b', shirt: '#ec4899', variant: 1 }) },
+  { id: 'w5', player: 'Vikram***', game: 'Bullet Rani', mult: '18.5x', amount: 18500, avatar: makePlayerAvatar({ bg1: '#7c2d12', bg2: '#431407', skin: '#c98e6b', hair: '#18181b', shirt: '#f59e0b', variant: 2 }) },
+  { id: 'w6', player: 'Neha***', game: 'Indian Diva', mult: '2.7x', amount: 5400, avatar: makePlayerAvatar({ bg1: '#831843', bg2: '#500724', skin: '#f3ccb2', hair: '#27272a', shirt: '#f43f5e', variant: 1 }) },
+  { id: 'w7', player: 'Siddharth***', game: 'Texas Poker', mult: '9.6x', amount: 12400, avatar: makePlayerAvatar({ bg1: '#164e63', bg2: '#083344', skin: '#dba583', hair: '#111827', shirt: '#06b6d4', variant: 0 }) },
+  { id: 'w8', player: 'Ananya***', game: 'Maari', mult: '6.4x', amount: 8800, avatar: makePlayerAvatar({ bg1: '#3f6212', bg2: '#1a2e05', skin: '#ecc0a3', hair: '#3f2e21', shirt: '#84cc16', variant: 1 }) },
+  { id: 'w9', player: 'Dev***', game: '5 Card Draw', mult: '16.2x', amount: 16200, avatar: makePlayerAvatar({ bg1: '#7f1d1d', bg2: '#450a0a', skin: '#cfa07e', hair: '#09090b', shirt: '#ef4444', variant: 2 }) },
+  { id: 'w10', player: 'Meera***', game: 'Runaway', mult: '5.1x', amount: 7300, avatar: makePlayerAvatar({ bg1: '#581c87', bg2: '#3b0764', skin: '#f0c4a6', hair: '#1f2937', shirt: '#a855f7', variant: 1 }) },
+  { id: 'w11', player: 'Kabir***', game: 'Royal Ludo', mult: '11.3x', amount: 15900, avatar: makePlayerAvatar({ bg1: '#1e3a8a', bg2: '#172554', skin: '#d89f7c', hair: '#171717', shirt: '#3b82f6', variant: 0 }) },
+  { id: 'w12', player: 'Ishaan***', game: 'Teen Patti', mult: '3.9x', amount: 6150, avatar: makePlayerAvatar({ bg1: '#134e4a', bg2: '#042f2e', skin: '#e3b08f', hair: '#262626', shirt: '#14b8a6', variant: 2 }) },
 ]
 
 function IconHome() {
@@ -278,6 +295,7 @@ export default function Home() {
   const [historyLoading, setHistoryLoading] = useState(false)
   const [banners, setBanners] = useState([])
   const [bannersLoading, setBannersLoading] = useState(false)
+  const [activeBannerUrl, setActiveBannerUrl] = useState('')
   const [games, setGames] = useState([])
   const [gamesLoading, setGamesLoading] = useState(false)
   const [gamesError, setGamesError] = useState('')
@@ -342,6 +360,17 @@ export default function Home() {
   }, [moneyHistory, historyFilter])
 
   const liveWinners = useMemo(() => {
+    const findThumb = (gameLabel) => {
+      const needle = String(gameLabel || '').toLowerCase()
+      if (!needle || !Array.isArray(games)) return ''
+      const matched = games.find((g) => {
+        if (!g) return false
+        const hay = `${g.name || ''} ${g.code || ''} ${g.id || ''} ${g.slug || ''}`.toLowerCase()
+        return hay.includes(needle)
+      })
+      return matched?.thumbnail ? resolveAssetUrl(matched.thumbnail) : ''
+    }
+
     const realWins = moneyHistory
       .filter((r) => ['CREDIT', 'WIN'].includes(historyKind(r)) && Number(r.amount) > 0)
       .slice(0, 6)
@@ -353,9 +382,12 @@ export default function Home() {
         amount: Math.abs(Number(r.amount) || 0),
       }))
 
-    const base = [...realWins, ...LIVE_WINNER_SEEDS]
+    const base = [...realWins, ...LIVE_WINNER_SEEDS].map((w) => ({
+      ...w,
+      thumb: w.avatar || findThumb(w.game),
+    }))
     return [...base, ...base]
-  }, [moneyHistory, user?.username])
+  }, [moneyHistory, user?.username, games])
 
   function loadGames() {
     setGamesLoading(true)
@@ -432,14 +464,16 @@ export default function Home() {
     if (active.length <= 1) return active
 
     const matchers = [
-      /21\s*card\s*rummy|21\s*rummy|rummy\s*21|21card/i,
+      /indian\s*diva|indiandiva/i,
       /point[s]?\s*rummy|rummy\s*point/i,
       /omaha/i,
-      /temple\s*drop|templedrop/i,
-      /texas|hold\s*'?em|holdem/i,
       /5\s*card[s]?|five\s*card[s]?|fivecard/i,
       /pineapple/i,
-      /zandu|jhandu/i,
+      /ak\s*47|ak47/i,
+      /texas|hold\s*'?em|holdem/i,
+      /bullet\s*rani|bulletrani/i,
+      /maari/i,
+      /runaway|run\s*away/i,
     ]
 
     const picked = []
@@ -580,18 +614,13 @@ export default function Home() {
 
       <aside
         className="dash-sidebar"
-        onMouseEnter={() => setSidebarExpanded(true)}
-        onMouseLeave={() => setSidebarExpanded(false)}
+        onMouseEnter={() => {
+          if (window.innerWidth > 768) setSidebarExpanded(true)
+        }}
+        onMouseLeave={() => {
+          if (window.innerWidth > 768) setSidebarExpanded(false)
+        }}
       >
-        <button
-          type="button"
-          className="menu-close-btn"
-          aria-label="Close menu"
-          onClick={() => setMenuOpen(false)}
-        >
-          <IconClose />
-        </button>
-
         <div className="dash-brand">
           <button
             type="button"
@@ -603,12 +632,23 @@ export default function Home() {
             }}
             className="inline-flex items-center gap-2.5 bg-transparent border-0 p-0 cursor-pointer"
           >
-            {sidebarExpanded || menuOpen ? (
-              <span className="font-display text-sm font-extrabold tracking-widest text-white">
-                123GAMES
-              </span>
-            ) : null}
+            <span
+              className={`font-display text-sm font-extrabold tracking-widest text-white ${
+                sidebarExpanded ? 'inline' : 'inline md:hidden'
+              }`}
+            >
+              123GAMES
+            </span>
             <span className="rail-logo-badge">PLAY</span>
+          </button>
+
+          <button
+            type="button"
+            className="menu-close-btn"
+            aria-label="Close menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            <IconClose />
           </button>
 
           <button
@@ -809,7 +849,7 @@ export default function Home() {
             <button
               type="button"
               onClick={() => selectTab('wallet')}
-              className="flex items-center gap-1.5 font-display text-sm font-bold tracking-wide text-amber-200 hover:text-amber-100 transition-colors cursor-pointer tabular-nums"
+              className="flex items-center gap-1.5 font-display text-sm font-bold tracking-wide text-white hover:text-slate-200 transition-colors cursor-pointer tabular-nums"
               title="Wallet Balance"
             >
               <span>₹{Number(user.balance ?? 0).toLocaleString('en-IN')}</span>
@@ -839,10 +879,18 @@ export default function Home() {
             ) : null}
 
             {showLobby ? (
-              <div>
+              <div className="relative overflow-x-clip">
+                {activeBannerUrl ? (
+                  <div
+                    className="hero-ambient-backdrop"
+                    style={{ backgroundImage: `url(${activeBannerUrl})` }}
+                    aria-hidden="true"
+                  />
+                ) : null}
                 <HeroSection
                   banners={banners}
                   loading={bannersLoading}
+                  onActiveBannerChange={setActiveBannerUrl}
                   onPlayFeatured={(slide) => {
                     const targetId = String(slide?.gameId || '').toLowerCase()
                     const targetName = String(slide?.gameName || '').toLowerCase()
@@ -861,13 +909,24 @@ export default function Home() {
                   }}
                 />
 
-                <div className="lobby-inner space-y-6">
+                <div className="lobby-inner relative z-10 space-y-6">
                   {recommendedGames.length > 0 ? (
                     <section className="relative z-10 -mt-10 sm:-mt-14" aria-label="Recommended Games">
                       <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-4 mb-3.5">
-                        <h2 className="font-display text-base sm:text-xl font-extrabold tracking-wide text-white m-0 drop-shadow shrink-0">
-                          Recommended Games
-                        </h2>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span
+                            className="w-[3px] h-7 rounded-full bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 shadow-[0_0_12px_rgba(251,191,36,0.45)]"
+                            aria-hidden="true"
+                          />
+                          <div className="flex flex-col leading-none">
+                            <span className="text-[0.6rem] font-bold uppercase tracking-[0.22em] text-amber-300/85 mb-1">
+                              Curated Picks
+                            </span>
+                            <h2 className="font-display text-base sm:text-xl font-extrabold uppercase tracking-[0.06em] bg-gradient-to-r from-white via-slate-100 to-amber-100 bg-clip-text text-transparent m-0">
+                              Recommended Games
+                            </h2>
+                          </div>
+                        </div>
 
                         {lobbyCategories.length > 0 ? (
                           <div
@@ -912,7 +971,7 @@ export default function Home() {
 
                         <div
                           ref={recTrackRef}
-                          className="flex gap-3 overflow-x-auto pb-2 scroll-smooth"
+                          className="flex gap-3 overflow-x-auto pb-2 pr-2 scroll-smooth"
                           style={{ scrollbarWidth: 'none' }}
                         >
                           {recommendedGames.map((game) => (
@@ -922,25 +981,28 @@ export default function Home() {
                               aria-label={game.name}
                               title={game.name}
                               onClick={() => launchSelectedGame(game)}
-                              className="group/card relative flex-none w-[10.5rem] sm:w-[13.5rem] aspect-[16/10] rounded-xl overflow-hidden border border-white/12 bg-[var(--panel)] shadow-lg hover:border-amber-400/60 hover:-translate-y-1 transition-all duration-200 text-left cursor-pointer"
+                              className="group/card games-card relative flex-none w-[10.5rem] sm:w-[13.5rem] aspect-[16/10] rounded-xl overflow-visible border border-white/12 bg-[var(--panel)] shadow-lg text-left cursor-pointer"
                             >
-                              {game.thumbnail ? (
-                                <img
-                                  src={resolveAssetUrl(game.thumbnail)}
-                                  alt={game.name}
-                                  className="w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-300"
-                                  loading="lazy"
-                                  onError={(e) => {
-                                    if (game.defaultThumbnail && e.currentTarget.src !== game.defaultThumbnail) {
-                                      e.currentTarget.src = game.defaultThumbnail
-                                    }
-                                  }}
-                                />
-                              ) : (
-                                <div className="w-full h-full grid place-items-center bg-gradient-to-br from-slate-800 to-slate-950 p-2 text-center font-display text-sm font-bold text-white">
-                                  {game.name}
-                                </div>
-                              )}
+                              <div className="games-thumb-wrap w-full h-full rounded-xl overflow-hidden">
+                                {game.thumbnail ? (
+                                  <img
+                                    src={resolveAssetUrl(game.thumbnail)}
+                                    alt={game.name}
+                                    className="games-thumb w-full h-full object-cover"
+                                    loading="lazy"
+                                    onError={(e) => {
+                                      if (game.defaultThumbnail && e.currentTarget.src !== game.defaultThumbnail) {
+                                        e.currentTarget.src = game.defaultThumbnail
+                                      }
+                                    }}
+                                  />
+                                ) : (
+                                  <div className="w-full h-full grid place-items-center bg-gradient-to-br from-slate-800 to-slate-950 p-2 text-center font-display text-sm font-bold text-white">
+                                    {game.name}
+                                  </div>
+                                )}
+                              </div>
+                              {isTournamentGame(game) ? <TournamentBadge /> : null}
                             </button>
                           ))}
                         </div>
@@ -959,25 +1021,42 @@ export default function Home() {
 
                   <section className="winners-bar" aria-label="Live Winners">
                     <div className="winners-bar-anchor">
-                      <span className="h-2 w-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.85)] animate-pulse" />
-                      <h3 className="winners-title">Live Winners</h3>
+                      <span className="winners-live-dot" aria-hidden="true" />
+                      <div className="winners-anchor-copy">
+                        <span className="winners-kicker">Real-Time</span>
+                        <h3 className="winners-title">Live Wins</h3>
+                      </div>
                     </div>
                     <div className="winners-marquee-wrap">
                       <div className="winners-track">
-                        {liveWinners.map((win, idx) => (
-                          <div key={`${win.id}-${idx}`} className="winner-card">
-                            <span className="winner-game">{win.game}</span>
-                            <span className="winner-player">{win.player}</span>
-                            <span className="winner-mult">{win.mult}</span>
-                            <span
-                              className={`winner-payout ${
-                                win.amount >= 15000 ? 'is-jackpot' : ''
-                              }`}
+                        {liveWinners.map((win, idx) => {
+                          const isJackpot = win.amount >= 15000
+                          return (
+                            <div
+                              key={`${win.id}-${idx}`}
+                              className={`winner-card ${isJackpot ? 'is-jackpot-card' : ''}`}
                             >
-                              +₹{Number(win.amount).toLocaleString('en-IN')}
-                            </span>
-                          </div>
-                        ))}
+                              <div className="winner-thumb-wrap">
+                                {win.thumb ? (
+                                  <img src={win.thumb} alt="" className="winner-thumb" loading="lazy" />
+                                ) : (
+                                  <span className="winner-thumb-fallback" aria-hidden="true">
+                                    {userInitials(win.game)}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="winner-meta">
+                                <span className="winner-player">{win.player}</span>
+                                <span className="winner-game">
+                                  {win.game} <span aria-hidden="true">·</span> {win.mult}
+                                </span>
+                              </div>
+                              <span className={`winner-payout ${isJackpot ? 'is-jackpot' : ''}`}>
+                                +₹{Number(win.amount).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          )
+                        })}
                       </div>
                     </div>
                   </section>
@@ -1094,6 +1173,7 @@ export default function Home() {
                                     )}
                                   </div>
                                 </button>
+                                {isTournamentGame(g) ? <TournamentBadge /> : null}
                               </article>
                             )
                           })}

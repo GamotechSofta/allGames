@@ -3,7 +3,7 @@
   overflow: clip;
   border-radius: 0;
   border: 0;
-  background: var(--bg);
+  background: transparent;
 }
 
 .hero-track {
@@ -11,6 +11,8 @@
   grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   position: relative;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 66%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 66%, transparent 100%);
 }
 
 .hero-track:focus-visible {
@@ -75,14 +77,14 @@
 .hero-bottom-fade {
   position: absolute;
   inset-inline: 0;
-  bottom: 0;
-  height: 38%;
+  bottom: -2px;
+  height: 44%;
   z-index: 2;
   pointer-events: none;
   background: linear-gradient(
     to top,
-    var(--bg) 0%,
-    rgba(11, 14, 20, 0.72) 40%,
+    rgba(11, 14, 20, 0.45) 0%,
+    rgba(11, 14, 20, 0.2) 45%,
     rgba(11, 14, 20, 0) 100%
   );
 }
@@ -385,49 +387,63 @@
 
 .hero-bottom-controls {
   position: absolute;
-  right: 1.5rem;
+  right: 1.25rem;
   bottom: 4.5rem;
   z-index: 4;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem;
+  gap: 0.14rem;
+  padding: 0.18rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(10, 14, 22, 0.72);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  background: linear-gradient(180deg, rgba(18, 24, 38, 0.84) 0%, rgba(9, 12, 20, 0.92) 100%);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 240, 138, 0.14),
+    0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
 .hero-ctrl-btn {
   display: grid;
   place-items: center;
-  width: 1.95rem;
-  height: 1.95rem;
+  width: 1.55rem;
+  height: 1.55rem;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
-  color: #e2e8f0;
+  color: #cbd5e1;
   cursor: pointer;
   touch-action: manipulation;
   transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
+.hero-ctrl-btn-center {
+  border-color: rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.08);
+  color: #fde68a;
+}
+
 .hero-ctrl-btn svg {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 0.76rem;
+  height: 0.76rem;
 }
 
 .hero-ctrl-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
 }
 
-.hero-ctrl-btn.is-paused {
+.hero-ctrl-btn-center:hover {
   background: rgba(251, 191, 36, 0.18);
-  border-color: rgba(251, 191, 36, 0.45);
-  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fef08a;
+}
+
+.hero-ctrl-btn.is-paused {
+  background: rgba(251, 191, 36, 0.22);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef08a;
 }
 
 .hero-ctrl-btn:focus-visible {
