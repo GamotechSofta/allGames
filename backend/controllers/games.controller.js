@@ -9,17 +9,11 @@ import { GameBanner } from '../models/gameBanner.model.js'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const BACKEND_ROOT = path.resolve(__dirname, '..')
 
-const DEFAULT_OPERATIONS_BASE = 'https://operations.dpbossking.com'
-
-function getLauncherOrigin() {
-  const raw = String(
-    process.env.LAUNCHER_HOST ||
-      process.env.OPERATIONS_API_BASE ||
-      DEFAULT_OPERATIONS_BASE,
-  )
+function normalizeOrigin(rawValue) {
+  const raw = String(rawValue || '')
     .trim()
     .replace(/\/+$/, '')
-
+  if (!raw) return ''
   if (/^https?:\/\//i.test(raw)) return raw
   return `https://${raw}`
 }
@@ -27,15 +21,13 @@ function getLauncherOrigin() {
 function getOperationsConfig() {
   const partnerCode = String(process.env.PARTNER_CODE || '').trim()
   const privateApiKey = String(process.env.PRIVATE_API_KEY || '').trim()
-  const baseUrl = String(
-    process.env.OPERATIONS_API_BASE || DEFAULT_OPERATIONS_BASE,
+  const baseUrl = normalizeOrigin(
+    process.env.OPERATIONS_API_BASE || process.env.OPERATIONS_URL || '',
   )
-    .trim()
-    .replace(/\/$/, '')
 
-  if (!partnerCode || !privateApiKey) {
+  if (!partnerCode || !privateApiKey || !baseUrl) {
     const err = new Error(
-      'PARTNER_CODE and PRIVATE_API_KEY must be configured in backend environment',
+      'OPERATIONS_API_BASE, PARTNER_CODE, and PRIVATE_API_KEY must be configured in backend environment',
     )
     err.status = 500
     throw err
@@ -44,7 +36,7 @@ function getOperationsConfig() {
   const cleanPartnerCode = partnerCode.replace(/^\/+/, '')
   const endpoint = `${baseUrl}/${cleanPartnerCode}`
   const host = new URL(endpoint).host
-  const launcherOrigin = getLauncherOrigin()
+  const launcherOrigin = normalizeOrigin(process.env.LAUNCHER_HOST) || baseUrl
 
   return { partnerCode: cleanPartnerCode, privateApiKey, endpoint, host, launcherOrigin }
 }
